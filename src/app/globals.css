@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+:root {
+  --deep:      #0a0a6e;
+  --blue:      #1616e8;
+  --blue-soft: #2626ff;
+  --ink:       #f3f2ff;
+  --ink-dim:   rgba(243,242,255,0.5);
+  --gold:      #d8c283;
+}
+
+html, body {
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% -10%, var(--blue-soft) 0%, var(--blue) 45%, var(--deep) 100%);
+  color: var(--ink);
+  font-family: var(--font-cormorant), serif;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--deep);
+}
+
+.grain {
+  position: fixed; inset: 0; pointer-events: none; z-index: 50; opacity: .05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+.wordmark {
+  position: relative;
+  display: inline-block;
+  margin: 0;
+  font-weight: 500;
+  letter-spacing: .05em;
+  line-height: .95;
+  cursor: default;
+}
+.wordmark .wm-base {
+  display: block;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 0%, #d9d6ff 55%, #b9b4ff 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  text-shadow: 0 0 40px rgba(120,120,255,.45);
+}
+
+.tagline {
+  margin-top: 20px;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(15px, 1.8vw, 20px);
+  color: var(--ink-dim);
+  max-width: 520px;
+  text-align: center;
+  padding: 0 20px;
+}
+
+.cta {
+  margin-top: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 32px;
+  background: var(--ink);
+  color: var(--deep);
+  font-family: var(--font-space-mono), monospace;
+  font-size: 11px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.15), 0 20px 40px -12px rgba(0,0,10,.6);
+  transition: transform .35s ease, box-shadow .35s ease, background .35s ease;
+}
+.cta:hover {
+  transform: translateY(-2px);
+  background: var(--gold);
+  box-shadow: 0 0 0 1px rgba(216,194,131,.5), 0 24px 48px -12px rgba(0,0,10,.7);
+}
+.arrow { transition: transform .3s ease; }
+.cta:hover .arrow { transform: translateX(3px); }
