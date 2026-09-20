@@ -78,7 +78,7 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
     }
   }, [input]);
 
-  const send = () => {
+  const send = async () => {
     const trimmed = input.trim();
     if (!trimmed || isTyping) return;
     
@@ -88,17 +88,47 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
       setIsListening(false);
     }
 
-    setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: trimmed }]);
+    const newUserMessage: ChatMessage = { id: Date.now(), role: "user", text: trimmed };
+    // Create the updated message array to send to the backend
+    const newMessages = [...messages, newUserMessage];
+    
+    setMessages(newMessages);
     setInput("");
     setIsTyping(true);
     
-    setTimeout(() => {
-      setIsTyping(false);
+    try {
+      // Step 10: Call the real backend API route
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: newMessages })
+      });
+
+      if (!response.ok) {
+        throw new Error("API Route Failed");
+      }
+
+      // Step 10: Get the JSON response back from the LLM Router
+      const data = await response.json(); 
+
       setMessages((prev) => [
         ...prev,
-        { id: Date.now() + 1, role: "aethelia", text: REPLIES[Math.floor(Math.random() * REPLIES.length)] },
+        { 
+          id: Date.now() + 1, 
+          role: "aethelia", 
+          text: data.content,
+          messageType: data.type // "question" or "final_prompt"
+        },
       ]);
-    }, 1200 + Math.random() * 800);
+    } catch (error) {
+      console.error("Chat error:", error);
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 1, role: "aethelia", text: "I lost my connection to the archive. (API Error)" }
+      ]);
+    } finally {
+      setIsTyping(false);
+    }
   };
 
   const toggleListen = () => {
