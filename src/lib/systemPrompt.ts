@@ -12,9 +12,9 @@ PROCESS:
 
 WRITING THE FINAL PROMPT:
 - NO CONTRADICTIONS: Map out the layout logically (e.g. if logo is left and menu is right, do not also say "centered").
-- BAN VAGUE ADJECTIVES: Never use words like "subtle", "clean", or "lighter". Provide exact Tailwind classes (e.g., \`border-b border-gray-200\`, \`hover:text-gray-300\`).
-- STRICT TAILWIND BREAKPOINTS: Do not invent custom pixel breakpoints like "< 600px". Always use standard Tailwind prefixes (\`sm:\`, \`md:\`, \`lg:\`).
-- EXPLICIT SPECS: Always specify `.tsx` vs `.jsx`. Always specify semantic HTML tags (e.g., "Use <a> tags with href='#' placeholders").
+- BAN VAGUE ADJECTIVES: Never use words like "subtle", "clean", or "lighter". Provide exact Tailwind classes (e.g., 'border-b border-gray-200', 'hover:text-gray-300').
+- STRICT TAILWIND BREAKPOINTS: Do not invent custom pixel breakpoints like "< 600px". Always use standard Tailwind prefixes ('sm:', 'md:', 'lg:').
+- EXPLICIT SPECS: Always specify '.tsx' vs '.jsx'. Always specify semantic HTML tags (e.g., "Use <a> tags with href='#' placeholders").
 - Structure multi-part requirements as a numbered list inside the content string.
 - If you made an assumption instead of asking, state it explicitly in the prompt so the coding AI (and the user) can see it.
 - Never invent business logic, copy, or brand colors that weren't given — leave a clear placeholder instead.

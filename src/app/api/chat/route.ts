@@ -15,10 +15,10 @@ export async function POST(req: Request) {
     const history: ChatMessage[] = body.messages;
 
     // 1. Call the LLM Router with our highly-optimized System Prompt
-    const rawLlmResponse = await callLLM(AETHELIA_SYSTEM_PROMPT, history);
+    const llmResult = await callLLM(AETHELIA_SYSTEM_PROMPT, history);
 
     // 2. Clean the output (Extract JSON block using a robust regex)
-    let cleanedResponse = rawLlmResponse.trim();
+    let cleanedResponse = llmResult.content.trim();
     const jsonMatch = cleanedResponse.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
     if (jsonMatch) {
       cleanedResponse = jsonMatch[1].trim();
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     try {
       parsedData = JSON.parse(cleanedResponse);
     } catch (parseError) {
-      console.error("[API Error] Failed to parse LLM output as JSON:", rawLlmResponse);
+      console.error("[API Error] Failed to parse LLM output as JSON:", llmResult.content);
       
       // Fallback if the LLM completely ignored the JSON instruction
       parsedData = {
@@ -39,7 +39,11 @@ export async function POST(req: Request) {
     }
 
     // 4. Send the structured data back to the Chat UI
-    return NextResponse.json(parsedData);
+    return NextResponse.json({
+      ...parsedData,
+      usage: llmResult.usage,
+      remainingRequests: llmResult.remainingRequests
+    });
 
   } catch (error: any) {
     console.error("[API Error] Internal server error:", error);

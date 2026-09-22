@@ -10,5 +10,7 @@ export interface ChatMessage {
 export interface AetheliaResponse {
   type: "question" | "final_prompt";
   content: string;
+  usage?: number;
+  remainingRequests?: string;
 }
 

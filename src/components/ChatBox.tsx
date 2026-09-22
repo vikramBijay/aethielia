@@ -41,6 +41,7 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
   const [roses, setRoses] = useState<FloatingRose[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [apiStats, setApiStats] = useState({ tokens: 0, remaining: "..." });
   
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null); // Upgraded to TextArea
@@ -108,8 +109,16 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
         throw new Error("API Route Failed");
       }
 
-      // Step 10: Get the JSON response back from the LLM Router
+      // Step 10 & 12: Get the JSON response + Token metadata
       const data = await response.json(); 
+      
+      // Update our token tracking bar
+      if (data.usage !== undefined) {
+        setApiStats(prev => ({
+          tokens: prev.tokens + data.usage,
+          remaining: data.remainingRequests !== "Unknown" ? data.remainingRequests : prev.remaining
+        }));
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -245,6 +254,30 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
               style={{ width: "24px", height: "24px", objectFit: "contain", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.5))" }}
             />
           </div>
+          
+          {/* STEP 12: Token Tracker Bar */}
+          <div style={{
+            display: "flex",
+            gap: "16px",
+            background: "rgba(0,0,0,0.4)",
+            padding: "4px 12px",
+            borderRadius: "6px",
+            border: "1px solid rgba(255,255,255,0.1)",
+            fontSize: "11px",
+            fontFamily: "var(--font-space-mono), monospace",
+            color: "rgba(255,255,255,0.5)",
+            marginLeft: "auto",
+            marginRight: "16px",
+            boxShadow: "inset 0 1px 3px rgba(0,0,0,0.5)"
+          }}>
+            <span title="Total tokens used this session">
+              <span style={{color: "#ffee00"}}>⚡</span> {apiStats.tokens}
+            </span>
+            <span title="Free requests remaining for this IP">
+              <span style={{color: "#a3f7bf"}}>🚦</span> {apiStats.remaining}
+            </span>
+          </div>
+
           <button
             onClick={onClose}
             style={{
@@ -294,31 +327,56 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
             >
               <div
                 style={{
-                  maxWidth: "85%",
-                  padding: "12px 18px",
+                  maxWidth: msg.messageType === "final_prompt" ? "95%" : "85%",
+                  padding: msg.messageType === "final_prompt" ? "16px 20px" : "12px 18px",
                   borderRadius: msg.role === "user" ? "20px 20px 4px 20px" : "20px 20px 20px 4px",
                   background: msg.role === "user" 
                     ? "linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05))" 
-                    : "linear-gradient(135deg, rgba(160,120,255,0.25), rgba(120,80,255,0.1))",
+                    : msg.messageType === "final_prompt"
+                      ? "rgba(10, 10, 25, 0.85)"
+                      : "linear-gradient(135deg, rgba(160,120,255,0.25), rgba(120,80,255,0.1))",
                   border: msg.role === "user" 
                     ? "1px solid rgba(255,255,255,0.3)" 
-                    : "1px solid rgba(180,140,255,0.4)",
-                  borderTop: "1px solid rgba(255,255,255,0.4)",
-                  color: "#ffffff",
-                  fontSize: "15px",
+                    : msg.messageType === "final_prompt"
+                      ? "1px solid rgba(100, 255, 150, 0.4)"
+                      : "1px solid rgba(180,140,255,0.4)",
+                  borderTop: msg.messageType === "final_prompt" 
+                    ? "1px solid rgba(100, 255, 150, 0.6)" 
+                    : "1px solid rgba(255,255,255,0.4)",
+                  color: msg.messageType === "final_prompt" ? "#a3f7bf" : "#ffffff",
+                  fontSize: msg.messageType === "final_prompt" ? "13px" : "15px",
                   lineHeight: "1.6",
                   wordBreak: "break-word",
                   overflowWrap: "anywhere",
-                  fontFamily: msg.role === "aethelia" ? "var(--font-cormorant), serif" : "inherit",
-                  fontStyle: msg.role === "aethelia" ? "italic" : "normal",
+                  fontFamily: msg.role === "aethelia" 
+                    ? msg.messageType === "final_prompt" 
+                      ? "var(--font-space-mono), monospace" 
+                      : "var(--font-cormorant), serif"
+                    : "inherit",
+                  fontStyle: msg.role === "aethelia" && msg.messageType !== "final_prompt" ? "italic" : "normal",
                   boxShadow: msg.role === "aethelia" 
-                    ? "0 4px 20px rgba(160,120,255,0.2)" 
+                    ? msg.messageType === "final_prompt"
+                      ? "0 4px 20px rgba(100,255,150,0.15)"
+                      : "0 4px 20px rgba(160,120,255,0.2)" 
                     : "0 4px 20px rgba(0,0,0,0.15)",
                   backdropFilter: "blur(10px)",
                   position: "relative",
-                  whiteSpace: "pre-wrap", // Ensure new lines are respected in the bubble
+                  whiteSpace: "pre-wrap", 
                 }}
               >
+                {msg.messageType === "final_prompt" && (
+                  <div style={{ 
+                    marginBottom: "12px", 
+                    color: "#ffffff", 
+                    fontSize: "10px", 
+                    letterSpacing: "0.1em",
+                    textTransform: "uppercase",
+                    fontFamily: "sans-serif",
+                    opacity: 0.7 
+                  }}>
+                    Generated Tech Spec
+                  </div>
+                )}
                 {msg.text}
               </div>
               

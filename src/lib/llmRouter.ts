@@ -46,7 +46,15 @@ export async function callLLM(systemPrompt: string, history: ChatMessage[]) {
       }
 
       const data = await response.json();
-      return data.choices[0].message.content;
+      
+      const remainingRequests = response.headers.get("x-ratelimit-remaining-requests") || "Unlimited";
+      const usage = data.usage?.total_tokens || 0;
+      
+      return {
+        content: data.choices[0].message.content,
+        usage,
+        remainingRequests
+      };
 
     } catch (error: any) {
       console.error(`[LLM Router] Model ${model} failed:`, error.message);
