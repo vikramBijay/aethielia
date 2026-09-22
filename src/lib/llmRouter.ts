@@ -3,9 +3,12 @@ import { ChatMessage } from "./types";
 // A list of completely free models available on OpenRouter.
 // If one fails or is rate-limited, the router will automatically try the next one.
 const FREE_MODELS = [
-  "openrouter/free",             // OpenRouter's smart auto-balancer for free models
-  "google/gemma-4-31b-it:free",  // Extremely capable fallback
-  "qwen/qwen3.8-27b:free"        // Secondary fallback
+  "openrouter/free",                      // Auto-balancer
+  "nvidia/nemotron-3.5-lightning:free",   // Fast, less crowded
+  "cohere/north-mini-code:free",          // Great for coding tasks
+  "google/gemma-4-31b-it:free",           // High quality, but often busy
+  "qwen/qwen3.8-27b:free",                // Solid backup
+  "nex-agi/nex-n2.5-mini:free"            // Unknown but confirmed free right now
 ];
 
 export async function callLLM(systemPrompt: string, history: ChatMessage[]) {

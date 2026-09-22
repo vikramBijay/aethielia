@@ -17,12 +17,11 @@ export async function POST(req: Request) {
     // 1. Call the LLM Router with our highly-optimized System Prompt
     const rawLlmResponse = await callLLM(AETHELIA_SYSTEM_PROMPT, history);
 
-    // 2. Clean the output (Handle cases where the LLM disobeys and uses markdown code blocks)
+    // 2. Clean the output (Extract JSON block using a robust regex)
     let cleanedResponse = rawLlmResponse.trim();
-    if (cleanedResponse.startsWith("```json")) {
-      cleanedResponse = cleanedResponse.replace(/^```json/, "").replace(/```$/, "").trim();
-    } else if (cleanedResponse.startsWith("```")) {
-      cleanedResponse = cleanedResponse.replace(/^```/, "").replace(/```$/, "").trim();
+    const jsonMatch = cleanedResponse.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (jsonMatch) {
+      cleanedResponse = jsonMatch[1].trim();
     }
 
     // 3. Safely parse the JSON
