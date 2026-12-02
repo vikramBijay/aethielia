@@ -57,7 +57,7 @@ export default function Home() {
           }}
           className="group-hover:text-white/80"
         >
-          AETHELIA V0.1
+          AETHELIA V1.0
         </span>
         <svg 
           width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" 

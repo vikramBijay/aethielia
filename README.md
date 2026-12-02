@@ -1,80 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aethelia
 
-## Getting Started
+Aethelia is a Next.js (App Router) frontend prompt architect that turns unstructured UI/layout requests into unambiguous, dev-ready technical specifications for coding AI tools.
 
-First, run the development server:
+## Features
+
+- **Uncertainty Gatekeeper (`src/lib/systemPrompt.ts`)**: Forces targeted clarifying questions when visual directions or stack details are ambiguous on the first turn, then locks into a strict JSON technical spec (`question` or `final_prompt`).
+- **Multi-Model OpenRouter Router (`src/lib/llmRouter.ts`)**: Automatic fallback across free OpenRouter models with per-model timeouts (`12s`), total budget guard, and auth fail-fast.
+- **API Hardening (`src/app/api/chat/route.ts`, `src/lib/rateLimit.ts`)**: Per-IP sliding-window rate limiting (`20 req / 60s`), payload bounds validation, context-window trimming, and strict JSON output extraction.
+- **Production Chat UI (`src/components/ChatBox.tsx`)**: Local session persistence, `NEW` spec reset, stack preset selector (`Auto`, `Next.js + TW`, `React + TW`), live token/rate-limit bar, voice typing, and one-click copy.
+- **Self-Hosted Fonts (`src/app/fonts/`)**: Local `.woff2` font files via `next/font/local` for deterministic offline/CI builds.
+
+## Environment Setup
+
+Copy `.env.example` to `.env.local` and configure your OpenRouter API key:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Required variable:
+- `OPENROUTER_API_KEY`: Server-side OpenRouter key (never prefix with `NEXT_PUBLIC_`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Optional variable:
+- `NEXT_PUBLIC_SITE_URL`: Production origin sent in the `HTTP-Referer` header to OpenRouter (automatically falls back to `VERCEL_URL` or `http://localhost:3000`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+```bash
+npm run dev     # Start local dev server
+npm run lint    # Run ESLint
+npm run build   # Build production bundle
+npm run start   # Start production Node.js server
+```
 
-To learn more about Next.js, take a look at the following resources:
+## API Endpoints
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `POST /api/chat`: Accepts `{ messages, stackPreset }` and returns `{ type, content, usage, remainingRequests, modelUsed }`.
+- `GET /api/health`: Lightweight readiness check returning `{ ok, service, configured, timestamp }`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Production Deployment
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-
-
-
-
-
-Humare paas total **8 steps** bache hain Aethelia V1 ko puri tarah complete karne ke liye. (Steps 0, 2, and 3 aap already complete kar chuke ho apni beautiful UI ke sath!).
-
-Yahan pura roadmap hai ki hum kitne steps mein kya karenge, aur kaunsi file (page) par kaam hoga:
-
-### 🛠️ 1. The Foundation (Data Structure)
-* **Step 1: TypeScript Types** 
-  * **File:** `src/lib/types.ts` (New File)
-  * **Kya karenge:** Frontend aur backend ke beech data match karne ke liye central types banayenge (e.g., `Message` kaisa dikhega, aur AI ka response `question` hai ya `final_prompt`). Phir `ChatBox.tsx` ko update karenge taaki wo in types ko use kare.
-
-### 🔒 2. Backend Security & Engine
-* **Step 4: Environment Variables**
-  * **File:** `.env.local` (New File)
-  * **Kya karenge:** Apna `OPENROUTER_API_KEY` yahan securely store karenge taaki browser mein leak na ho.
-* **Step 5 & 6: The LLM Router**
-  * **File:** `src/lib/llmRouter.ts` (New File)
-  * **Kya karenge:** OpenRouter API ko call karne ka function likhenge. Isme fallback logic bhi daalenge (Agar Model A fail hua, toh automatically Model B chalega).
-
-### 🧠 3. The AI Brain & API Bridge
-* **Step 7: The System Prompt**
-  * **File:** `src/lib/systemPrompt.ts` (New File)
-  * **Kya karenge:** Aethelia ka "dimag" likhenge. Strict instructions taaki wo guess (hallucinate) na kare, aur humesha ya toh clarifying questions pooche ya strict JSON output de.
-* **Step 8 & 9: The API Route (Endpoint)**
-  * **File:** `src/app/api/chat/route.ts` (New File)
-  * **Kya karenge:** Ye hamara backend server banega. Ye frontend se message lega, System Prompt attach karega, LLM ko bhejega, aur JSON output ko safely frontend ko wapas bhejega.
-
-### 🔌 4. The Final Connection
-* **Step 10: Wire Frontend to Backend**
-  * **File:** `src/components/ChatBox.tsx` (Modify Existing File)
-  * **Kya karenge:** Jo abhi aapne fake `setTimeout` (1.2 seconds delay) lagaya hua hai, usko delete karke wahan real `fetch()` call lagayenge jo hamare `/api/chat` se baat karega.
-* **Step 11: Visual Polish**
-  * **File:** `src/components/ChatBox.tsx` (Modify Existing File)
-  * **Kya karenge:** UI mein logic lagayenge ki agar Aethelia ne `question` pucha hai toh message alag design ka dikhe, aur agar `final_prompt` diya hai toh uske upar ek copy button aaye.
-
----
-
-**Total bache hain:** 5 nayi files banani hain, aur 1 existing file (`ChatBox.tsx`) ko modify karna hai. 
-
-Jaise hi aap permission doge, hum seedha **Step 1 (`src/lib/types.ts`)** banakar shuru karenge! Boliye, start karein?
+1. Push the repository to GitHub/GitLab.
+2. Import into Vercel (or run `npm run build && npm run start` on any Node.js host).
+3. Add `OPENROUTER_API_KEY` (and optionally `NEXT_PUBLIC_SITE_URL`) in your hosting environment settings.
+4. Verify `/api/health` returns `"configured": true` after deployment.
