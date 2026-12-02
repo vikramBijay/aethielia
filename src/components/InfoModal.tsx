@@ -107,7 +107,7 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
             Structured Knowledge • Rule-Based Reasoning • Technical Analysis
           </p>
           <p style={{ marginBottom: "32px" }}>
-            Aethelia V1.0 is built around carefully collected and structured knowledge from technologies such as <strong style={{ color: "#ffffff" }}>HTML, CSS, JavaScript, React, Next.js, and TypeScript</strong>.
+            Aethelia Studio combines a <strong style={{ color: "#ffffff" }}>Vision Observer</strong> (for UI screenshots), an <strong style={{ color: "#ffffff" }}>Uncertainty Gatekeeper</strong> (eliminating guesswork on ambiguous prompts), live SSE routing telemetry, and deterministic spec auditing for <strong style={{ color: "#ffffff" }}>React, Next.js, TypeScript, and Tailwind CSS</strong>.
           </p>
 
           <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>

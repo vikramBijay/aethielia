@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import GirlImage from "@/components/GirlImage";
-import ChatBox from "@/components/ChatBox";
+import StudioWorkspace from "@/components/StudioWorkspace";
 import InfoModal from "@/components/InfoModal";
 
 export default function Home() {
@@ -25,18 +25,32 @@ export default function Home() {
         <button
           onClick={() => setChatOpen(true)}
           className="cta"
-          style={{ marginTop: "22px", padding: "11px 28px" }}
+          style={{ marginTop: "22px", padding: "11px 28px", cursor: "pointer" }}
         >
-          Enter the Archive <span className="arrow">→</span>
+          Open Spec Studio <span className="arrow">→</span>
         </button>
+
+        <div
+          className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[10px] tracking-widest uppercase"
+          style={{
+            fontFamily: "var(--font-space-mono), monospace",
+            color: "rgba(243,242,255,0.58)",
+          }}
+        >
+          <span>Screenshot Vision</span>
+          <span>·</span>
+          <span>Uncertainty Gatekeeper</span>
+          <span>·</span>
+          <span>Live Model Routing</span>
+        </div>
 
       </div>
 
       {/* Girl Image anchored to bottom */}
       <GirlImage />
 
-      {/* Chat overlay */}
-      {chatOpen && <ChatBox onClose={() => setChatOpen(false)} />}
+      {/* Studio Workspace overlay */}
+      {chatOpen && <StudioWorkspace onClose={() => setChatOpen(false)} />}
 
       {/* Info Modal overlay */}
       {infoOpen && <InfoModal onClose={() => setInfoOpen(false)} />}
