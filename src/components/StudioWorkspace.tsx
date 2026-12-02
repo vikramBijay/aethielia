@@ -68,41 +68,45 @@ const MAX_INPUT_CHARS = 6000;
 const INITIAL_GREETING: ChatMessage = {
   id: 0,
   role: "aethelia",
-  text: "You've entered Aethelia Studio. Paste a UI screenshot, describe a messy layout bug, or pick a live demo below.",
+  text: "Describe a component, paste a UI screenshot, or select a reference prompt below.",
 };
 
 const STACK_OPTIONS: Array<{ value: StackPreset; label: string }> = [
   { value: "auto", label: "Auto" },
-  { value: "nextjs-tailwind", label: "Next.js + TW" },
-  { value: "react-tailwind", label: "React + TW" },
+  { value: "nextjs-tailwind", label: "Next.js" },
+  { value: "react-tailwind", label: "React" },
 ];
 
 const DEMO_SCENARIOS: Array<{
+  index: string;
   id: string;
-  badge: string;
+  category: string;
   title: string;
   preset: StackPreset;
   prompt: string;
 }> = [
   {
+    index: "01",
     id: "hinglish-bug",
-    badge: "Gatekeeper Test",
-    title: "Messy Hinglish Nav Bug",
+    category: "Uncertainty Gate",
+    title: "Ambiguous Hinglish navigation defect",
     preset: "auto",
     prompt: "nav uper niche hai, logo skewed hai aur menu items chipke hue hain",
   },
   {
+    index: "02",
     id: "contradiction",
-    badge: "Spec Audit",
-    title: "Contradictory Navbar Prompt",
+    category: "Conflict Audit",
+    title: "Contradictory navbar layout & vague adjectives",
     preset: "react-tailwind",
     prompt:
       "Create a React Tailwind navbar where the logo is centered horizontally and also on the left with menu on the right, subtle border, hover turns white to a lighter shade, break at < 600px",
   },
   {
+    index: "03",
     id: "datatable",
-    badge: "Complex Spec",
-    title: "Enterprise Dashboard Table",
+    category: "Complex Spec",
+    title: "Enterprise dashboard data table (.tsx)",
     preset: "nextjs-tailwind",
     prompt:
       "Build a Next.js App Router TypeScript (.tsx) dashboard data table with Tailwind CSS: sticky header, sortable columns (name, status, updatedAt), client-side search input, row selection checkboxes with conditional bulk delete bar, loading skeleton state, empty state, keyboard focus states, and mobile stacked card view below md.",
@@ -124,7 +128,7 @@ function nextSessionMeta(): { id: string; updatedAt: number } {
 function createEmptySession(id = "session-initial"): SpecSession {
   return {
     id,
-    title: "New Spec",
+    title: "Untitled Spec",
     updatedAt: 0,
     stackPreset: "auto",
     tokens: 0,
@@ -182,21 +186,21 @@ function loadInitialSessions(): { sessions: SpecSession[]; activeId: string; byo
 
 function deriveSessionTitle(text: string): string {
   const clean = text.trim().replace(/\s+/g, " ");
-  if (clean.length <= 34) return clean;
-  return clean.slice(0, 34) + "...";
+  if (clean.length <= 32) return clean;
+  return clean.slice(0, 32) + "...";
 }
 
 function formatMarkdownExport(msg: ChatMessage): string {
-  const lines: string[] = ["# Aethelia Dev-Ready Specification", ""];
-  if (msg.modelUsed) lines.push(`- **Model:** \`${msg.modelUsed}\``);
+  const lines: string[] = ["# Aethelia Technical Specification", ""];
+  if (msg.modelUsed) lines.push(`- **Model:** ${msg.modelUsed}`);
   if (msg.elapsedMs) lines.push(`- **Latency:** ${(msg.elapsedMs / 1000).toFixed(1)}s`);
   if (msg.usage) lines.push(`- **Tokens:** ${msg.usage}`);
   if (msg.specAudit) {
     lines.push(
-      `- **Audit Score:** ${msg.specAudit.passedCount}/${msg.specAudit.totalCount} checks passed`
+      `- **Audit:** ${msg.specAudit.passedCount}/${msg.specAudit.totalCount} checks passed`
     );
   }
-  lines.push("", "## Prompt", "", msg.text, "");
+  lines.push("", "## Specification", "", msg.text, "");
   return lines.join("\n");
 }
 
@@ -206,7 +210,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
   const [activeSessionId, setActiveSessionId] = useState<string>(bootState.activeId);
   const [byokKey, setByokKey] = useState<string>(bootState.byokKey);
   const [byokDraft, setByokDraft] = useState<string>(bootState.byokKey);
-  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [showKeyPanel, setShowKeyPanel] = useState(false);
   const [showSidebarMobile, setShowSidebarMobile] = useState(false);
 
   const [input, setInput] = useState("");
@@ -215,7 +219,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [liveTrace, setLiveTrace] = useState<TelemetryTraceItem[]>([]);
   const [liveVisualAudit, setLiveVisualAudit] = useState<string | null>(null);
-  const [remainingRequests, setRemainingRequests] = useState<string>("...");
+  const [remainingRequests, setRemainingRequests] = useState<string>("—");
   const [health, setHealth] = useState<HealthSummary | null>(null);
 
   const [isListening, setIsListening] = useState(false);
@@ -231,8 +235,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
-  const activeSession =
-    sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
 
   useEffect(() => {
     try {
@@ -241,7 +244,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
         JSON.stringify({ sessions, activeId: activeSessionId })
       );
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
   }, [sessions, activeSessionId]);
 
@@ -281,8 +284,8 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (showKeyModal) {
-          setShowKeyModal(false);
+        if (showKeyPanel) {
+          setShowKeyPanel(false);
         } else {
           onClose();
         }
@@ -293,7 +296,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
       window.removeEventListener("keydown", handleKeyDown);
       recognitionRef.current?.stop();
     };
-  }, [onClose, showKeyModal]);
+  }, [onClose, showKeyPanel]);
 
   useEffect(() => {
     if (inputRef.current) {
@@ -303,9 +306,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
   }, [input]);
 
   const updateActiveSession = (updater: (session: SpecSession) => SpecSession) => {
-    setSessions((prev) =>
-      prev.map((s) => (s.id === activeSession.id ? updater(s) : s))
-    );
+    setSessions((prev) => prev.map((s) => (s.id === activeSession.id ? updater(s) : s)));
   };
 
   const createNewSession = () => {
@@ -313,7 +314,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
     const meta = nextSessionMeta();
     const newSession: SpecSession = {
       id: meta.id,
-      title: "New Spec",
+      title: "Untitled Spec",
       updatedAt: meta.updatedAt,
       stackPreset: activeSession.stackPreset,
       tokens: 0,
@@ -349,7 +350,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
       const prepared = await prepareScreenshotFile(file);
       setPendingImage({
         dataUrl: prepared.dataUrl,
-        name: file.name || "pasted-screenshot.jpg",
+        name: file.name || "screenshot.jpg",
         sizeKb: prepared.sizeKb,
         width: prepared.width,
         height: prepared.height,
@@ -380,7 +381,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
     if ((!rawText && !pendingImage) || isStreaming) return;
 
     const textToSend =
-      rawText || "Inspect this UI screenshot, identify layout/CSS defects, and write the fix spec.";
+      rawText || "Inspect this UI screenshot, identify layout defects, and write the fix specification.";
     const chosenPreset = overridePreset ?? activeSession.stackPreset;
     const attachedImage = pendingImage;
 
@@ -417,7 +418,6 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
     setPendingImage(null);
     setIsStreaming(true);
 
-    // Strip client-only base64 thumbnail before sending history array
     const sanitizedMessages = nextMessages.map((m) => ({
       id: m.id,
       role: m.role,
@@ -460,9 +460,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
       }
 
       const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("Stream reader unavailable.");
-      }
+      if (!reader) throw new Error("Stream reader unavailable.");
 
       const decoder = new TextDecoder();
       let buffer = "";
@@ -481,9 +479,8 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
           }
         }
         if (dataLines.length === 0) return;
-        const jsonStr = dataLines.join("\n");
         try {
-          const parsed = JSON.parse(jsonStr);
+          const parsed = JSON.parse(dataLines.join("\n"));
           if (eventName === "trace") {
             const item = parsed as TelemetryTraceItem;
             setLiveTrace((prev) => {
@@ -519,9 +516,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
         }
         if (done) break;
       }
-      if (buffer.trim()) {
-        processBlock(buffer);
-      }
+      if (buffer.trim()) processBlock(buffer);
 
       if (streamError) {
         const err = streamError as { message: string; needsByok?: boolean };
@@ -529,12 +524,9 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
         return;
       }
 
-      if (!finalResult) {
-        throw new Error("Stream ended without a final response.");
-      }
+      if (!finalResult) throw new Error("Stream ended without a final response.");
 
       const resData = finalResult as AetheliaResponse;
-
       if (resData.remainingRequests && resData.remainingRequests !== "Unknown") {
         setRemainingRequests(resData.remainingRequests);
       }
@@ -557,11 +549,11 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
         ...s,
         updatedAt: doneMeta.updatedAt,
         tokens: s.tokens + (resData.usage || 0),
-        messages: s.messages.map((m) =>
-          m.id === userMsg.id && resData.visualAudit
-            ? { ...m, visualAudit: resData.visualAudit }
-            : m
-        ).concat(assistantMsg),
+        messages: s.messages
+          .map((m) =>
+            m.id === msgId && resData.visualAudit ? { ...m, visualAudit: resData.visualAudit } : m
+          )
+          .concat(assistantMsg),
       }));
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Network error while contacting Aethelia.";
@@ -579,7 +571,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
     }
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setErrorBanner({ message: "Voice typing is not supported in this browser. Try Chrome or Edge." });
+      setErrorBanner({ message: "Voice typing is not supported in this browser." });
       return;
     }
 
@@ -624,7 +616,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
 
   const saveByokKey = () => {
     setByokKey(byokDraft.trim());
-    setShowKeyModal(false);
+    setShowKeyPanel(false);
     setErrorBanner(null);
   };
 
@@ -633,13 +625,13 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-hidden"
-      style={{ background: "rgba(4, 5, 36, 0.72)", backdropFilter: "blur(12px)" }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 overflow-hidden"
+      style={{ backgroundColor: "rgba(18, 20, 29, 0.55)" }}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Aethelia Spec Architect Studio"
+        aria-label="Aethelia Specification Studio"
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragging(true);
@@ -651,57 +643,48 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
           const file = e.dataTransfer.files?.[0];
           if (file) await attachScreenshot(file);
         }}
-        className="relative flex w-full overflow-hidden"
+        className="relative flex w-full h-full sm:h-[min(820px,92vh)] overflow-hidden"
         style={{
-          maxWidth: "1160px",
-          height: "min(820px, 94vh)",
-          background: "linear-gradient(145deg, rgba(16, 18, 56, 0.88), rgba(7, 8, 28, 0.94))",
-          border: isDragging
-            ? "1px solid rgba(163, 247, 191, 0.8)"
-            : "1px solid rgba(255,255,255,0.18)",
-          borderRadius: "18px",
-          boxShadow: "0 35px 90px rgba(0,0,15,0.85), inset 0 1px 0 rgba(255,255,255,0.18)",
+          maxWidth: "1180px",
+          backgroundColor: "var(--paper)",
+          color: "var(--ink)",
+          border: isDragging ? "1px solid var(--cobalt)" : "1px solid var(--ink)",
+          borderRadius: "3px",
         }}
       >
-        {/* Left Sessions Sidebar (Desktop) */}
+        {/* Left Index Rail */}
         <aside
-          className={`${showSidebarMobile ? "flex fixed inset-y-4 left-4 z-30 w-64 rounded-xl" : "hidden md:flex w-64"} flex-col flex-shrink-0`}
+          className={`${showSidebarMobile ? "flex fixed inset-y-0 left-0 z-30 w-64 shadow-xl" : "hidden md:flex w-64"} flex-col flex-shrink-0`}
           style={{
-            background: "rgba(6, 7, 26, 0.92)",
-            borderRight: "1px solid rgba(255,255,255,0.1)",
-            fontFamily: "var(--font-space-mono), monospace",
+            backgroundColor: "var(--paper-alt)",
+            borderRight: "1px solid var(--rule)",
           }}
         >
           <div
-            className="flex items-center justify-between px-4 py-3.5"
-            style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+            className="flex items-center justify-between px-5 py-4"
+            style={{ borderBottom: "1px solid var(--rule)" }}
           >
-            <span className="text-[11px] tracking-widest uppercase text-white/70">
-              Spec Archive
+            <span className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
+              Index
             </span>
             <button
               type="button"
               onClick={createNewSession}
               disabled={isStreaming}
-              className="px-2.5 py-1 rounded text-[10px] tracking-wider uppercase transition-colors"
-              style={{
-                background: "rgba(163, 247, 191, 0.14)",
-                border: "1px solid rgba(163, 247, 191, 0.4)",
-                color: "#a3f7bf",
-                cursor: isStreaming ? "not-allowed" : "pointer",
-              }}
+              className="text-xs font-medium underline underline-offset-4 cursor-pointer transition-opacity hover:opacity-70"
+              style={{ color: "var(--cobalt)" }}
             >
-              + New
+              + New spec
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div className="flex-1 overflow-y-auto py-2">
             {sessions.map((s) => {
               const active = s.id === activeSession.id;
               return (
                 <div
                   key={s.id}
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors"
+                  className="group flex items-center justify-between gap-2 px-5 py-2.5 cursor-pointer transition-colors"
                   onClick={() => {
                     if (isStreaming) return;
                     setActiveSessionId(s.id);
@@ -709,16 +692,16 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                     setErrorBanner(null);
                   }}
                   style={{
-                    background: active ? "rgba(180, 140, 255, 0.16)" : "transparent",
-                    border: active
-                      ? "1px solid rgba(180, 140, 255, 0.35)"
-                      : "1px solid transparent",
+                    borderLeft: active ? "2px solid var(--cobalt)" : "2px solid transparent",
+                    backgroundColor: active ? "rgba(18, 20, 29, 0.04)" : "transparent",
                   }}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] text-white/90 truncate">{s.title}</div>
-                    <div className="text-[9px] text-white/40 mt-0.5">
-                      {s.messages.length - 1} msgs · ⚡ {s.tokens}
+                    <div className="text-xs font-medium truncate" style={{ color: "var(--ink)" }}>
+                      {s.title}
+                    </div>
+                    <div className="text-[11px] tabular-nums mt-0.5" style={{ color: "var(--ink-muted)" }}>
+                      {s.messages.length - 1} turns · {s.tokens} tok
                     </div>
                   </div>
                   <button
@@ -728,133 +711,97 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                       e.stopPropagation();
                       deleteSession(s.id);
                     }}
-                    className="opacity-50 hover:opacity-100 text-[10px] text-white/60 px-1"
+                    className="opacity-40 hover:opacity-100 text-sm px-1 cursor-pointer"
+                    style={{ color: "var(--ink)" }}
                   >
-                    ✕
+                    ×
                   </button>
                 </div>
               );
             })}
           </div>
 
-          {/* Pipeline Status Footer */}
           <div
-            className="p-3 text-[10px] space-y-1.5"
+            className="px-5 py-4 text-[11px] space-y-1"
             style={{
-              borderTop: "1px solid rgba(255,255,255,0.08)",
-              background: "rgba(0,0,0,0.25)",
-              color: "rgba(255,255,255,0.55)",
+              borderTop: "1px solid var(--rule)",
+              color: "var(--ink-muted)",
             }}
           >
             <div className="flex items-center justify-between">
-              <span>ENGINE STATUS</span>
-              <span style={{ color: byokKey || health?.configured ? "#a3f7bf" : "#ffd6d6" }}>
-                {byokKey ? "BYOK ACTIVE" : health?.configured ? "READY" : "NO KEY"}
+              <span>Router</span>
+              <span
+                className="font-medium"
+                style={{ color: byokKey || health?.configured ? "var(--cobalt)" : "var(--rose)" }}
+              >
+                {byokKey ? "BYOK active" : health?.configured ? "Ready" : "Missing key"}
               </span>
             </div>
-            <div className="text-[9px] text-white/40 leading-relaxed">
-              Vision: {health?.visionModels?.length ?? 5} models
-              <br />
-              Architect: {health?.textModels?.length ?? 7} models
+            <div className="tabular-nums">
+              {health?.visionModels?.length ?? 5} vision · {health?.textModels?.length ?? 7} text models
             </div>
           </div>
         </aside>
 
-        {/* Main Studio Column */}
+        {/* Main Studio Canvas */}
         <div className="flex flex-col flex-1 min-w-0 relative">
-          {/* Top Header */}
+          {/* Header */}
           <header
-            className="flex items-center justify-between px-4 sm:px-6 py-3 flex-shrink-0 gap-2"
-            style={{
-              borderBottom: "1px solid rgba(255,255,255,0.12)",
-              background: "rgba(255,255,255,0.03)",
-            }}
+            className="flex items-center justify-between px-5 sm:px-8 py-3.5 flex-shrink-0 gap-3"
+            style={{ borderBottom: "1px solid var(--rule)" }}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                aria-label="Toggle spec sessions sidebar"
+                aria-label="Toggle session index"
                 onClick={() => setShowSidebarMobile((v) => !v)}
-                className="md:hidden px-2 py-1 rounded text-xs text-white/80"
-                style={{
-                  background: "rgba(255,255,255,0.08)",
-                  border: "1px solid rgba(255,255,255,0.18)",
-                }}
+                className="md:hidden px-2 py-1 text-xs cursor-pointer"
+                style={{ border: "1px solid var(--rule)", borderRadius: "2px" }}
               >
-                ☰
+                Index
               </button>
-              <span
-                style={{
-                  fontFamily: "var(--font-cormorant), serif",
-                  fontSize: "22px",
-                  fontWeight: 600,
-                  letterSpacing: "0.12em",
-                  color: "#ffffff",
-                  textShadow: "0 0 15px rgba(255,255,255,0.45)",
-                }}
-              >
-                AETHELIA STUDIO
+              <span className="font-editorial text-2xl font-normal tracking-wide">
+                Aethelia
               </span>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/rose.png"
-                alt="Rose"
-                style={{ width: "20px", height: "20px", objectFit: "contain" }}
-              />
+              <span className="text-xs hidden sm:inline" style={{ color: "var(--ink-muted)" }}>
+                / Studio
+              </span>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap justify-end">
-              {/* Token + Rate Bar */}
-              <div
-                className="hidden sm:flex items-center gap-3 px-2.5 py-1 rounded-md text-[11px]"
-                style={{
-                  background: "rgba(0,0,0,0.4)",
-                  border: "1px solid rgba(255,255,255,0.1)",
-                  fontFamily: "var(--font-space-mono), monospace",
-                  color: "rgba(255,255,255,0.7)",
-                }}
+            <div className="flex items-center gap-4 text-xs">
+              <span
+                className="hidden sm:inline tabular-nums"
+                style={{ color: "var(--ink-muted)" }}
+                title="Tokens used in this thread"
               >
-                <span title="Tokens used in this spec thread">
-                  <span style={{ color: "#ffee00" }}>⚡</span> {activeSession.tokens}
-                </span>
-                <span title="Upstream OpenRouter requests remaining">
-                  <span style={{ color: "#a3f7bf" }}>🚦</span> {remainingRequests}
-                </span>
-              </div>
+                {activeSession.tokens} tok
+              </span>
+              <span
+                className="hidden sm:inline tabular-nums"
+                style={{ color: "var(--ink-muted)" }}
+                title="Upstream free requests remaining"
+              >
+                Quota: {remainingRequests}
+              </span>
 
               <button
                 type="button"
                 onClick={() => {
                   setByokDraft(byokKey);
-                  setShowKeyModal((v) => !v);
+                  setShowKeyPanel((v) => !v);
                 }}
-                aria-label="Configure OpenRouter API Key"
-                title="Bring Your Own Free OpenRouter Key"
-                className="px-2.5 py-1.5 rounded-lg text-[10px] tracking-wider uppercase"
-                style={{
-                  fontFamily: "var(--font-space-mono), monospace",
-                  background: byokKey ? "rgba(163, 247, 191, 0.14)" : "rgba(255,255,255,0.08)",
-                  border: byokKey
-                    ? "1px solid rgba(163, 247, 191, 0.5)"
-                    : "1px solid rgba(255,255,255,0.2)",
-                  color: byokKey ? "#a3f7bf" : "#ffffff",
-                  cursor: "pointer",
-                }}
+                className="underline underline-offset-4 cursor-pointer transition-opacity hover:opacity-70"
+                style={{ color: byokKey ? "var(--cobalt)" : "var(--ink)" }}
               >
-                🔑 {byokKey ? "Key Set" : "API Key"}
+                {byokKey ? "API key set" : "API key"}
               </button>
 
               <button
                 type="button"
                 onClick={createNewSession}
                 disabled={isStreaming}
-                className="md:hidden px-2.5 py-1.5 rounded-lg text-[10px] tracking-wider uppercase"
-                style={{
-                  fontFamily: "var(--font-space-mono), monospace",
-                  background: "rgba(255,255,255,0.08)",
-                  border: "1px solid rgba(255,255,255,0.2)",
-                  color: "#ffffff",
-                }}
+                className="md:hidden underline underline-offset-4 cursor-pointer"
+                style={{ color: "var(--cobalt)" }}
               >
                 New
               </button>
@@ -863,30 +810,24 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={onClose}
                 aria-label="Close studio"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-sm text-white"
-                style={{
-                  background: "rgba(255,255,255,0.1)",
-                  border: "1px solid rgba(255,255,255,0.2)",
-                  cursor: "pointer",
-                }}
+                className="w-7 h-7 flex items-center justify-center text-lg cursor-pointer transition-opacity hover:opacity-60"
+                style={{ color: "var(--ink)" }}
               >
-                ✕
+                ×
               </button>
             </div>
           </header>
 
-          {/* Subheader: Stack Presets */}
+          {/* Stack Bar */}
           <div
-            className="flex items-center justify-between px-4 sm:px-6 py-2 flex-shrink-0 gap-2 flex-wrap"
+            className="flex items-center justify-between px-5 sm:px-8 py-2.5 flex-shrink-0 gap-3 flex-wrap text-xs"
             style={{
-              borderBottom: "1px solid rgba(255,255,255,0.08)",
-              background: "rgba(0,0,0,0.2)",
-              fontFamily: "var(--font-space-mono), monospace",
-              fontSize: "10px",
+              borderBottom: "1px solid var(--rule)",
+              backgroundColor: "rgba(18, 20, 29, 0.02)",
             }}
           >
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-white/45 tracking-wider mr-1">TARGET STACK:</span>
+            <div className="flex items-center gap-4">
+              <span style={{ color: "var(--ink-muted)" }}>Target</span>
               {STACK_OPTIONS.map((opt) => {
                 const active = activeSession.stackPreset === opt.value;
                 return (
@@ -896,13 +837,11 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                     onClick={() =>
                       updateActiveSession((s) => ({ ...s, stackPreset: opt.value }))
                     }
-                    className="px-2 py-1 rounded transition-colors cursor-pointer"
+                    className="pb-0.5 cursor-pointer transition-colors"
                     style={{
-                      border: active
-                        ? "1px solid rgba(163, 247, 191, 0.6)"
-                        : "1px solid rgba(255,255,255,0.12)",
-                      background: active ? "rgba(163, 247, 191, 0.14)" : "transparent",
-                      color: active ? "#a3f7bf" : "rgba(255,255,255,0.6)",
+                      color: active ? "var(--ink)" : "var(--ink-muted)",
+                      fontWeight: active ? 600 : 400,
+                      borderBottom: active ? "1.5px solid var(--cobalt)" : "1.5px solid transparent",
                     }}
                   >
                     {opt.label}
@@ -910,45 +849,44 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 );
               })}
             </div>
-            <span className="text-white/40 hidden sm:inline">
-              Paste screenshot (Ctrl+V) · Drag & drop · Voice input
+            <span className="hidden sm:inline text-[11px]" style={{ color: "var(--ink-muted)" }}>
+              Paste screenshot (Ctrl+V) or attach PNG/JPG
             </span>
           </div>
 
-          {/* BYOK Modal Drawer */}
-          {showKeyModal && (
+          {/* BYOK Key Drawer */}
+          {showKeyPanel && (
             <div
-              className="px-5 py-4 flex-shrink-0"
+              className="px-5 sm:px-8 py-4 flex-shrink-0"
               style={{
-                background: "rgba(12, 14, 42, 0.98)",
-                borderBottom: "1px solid rgba(163, 247, 191, 0.3)",
-                fontFamily: "var(--font-space-mono), monospace",
+                backgroundColor: "var(--paper-alt)",
+                borderBottom: "1px solid var(--rule)",
               }}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-white font-semibold">
-                  OpenRouter API Key (Optional BYOK — Stored Only In Browser)
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-semibold">
+                  Personal OpenRouter Key (Stored Only in Browser)
                 </span>
                 <button
                   type="button"
-                  onClick={() => setShowKeyModal(false)}
-                  className="text-xs text-white/60 hover:text-white cursor-pointer"
+                  onClick={() => setShowKeyPanel(false)}
+                  className="text-sm cursor-pointer"
                 >
-                  ✕
+                  ×
                 </button>
               </div>
-              <p className="text-[11px] text-white/60 mb-3 leading-relaxed">
-                Free shared demos share a 50 req/day OpenRouter limit. Paste your own free key
-                from{" "}
+              <p className="text-xs mb-3" style={{ color: "var(--ink-muted)" }}>
+                Shared free demos share OpenRouter&apos;s 50 req/day limit. Paste your own key from{" "}
                 <a
                   href="https://openrouter.ai/keys"
                   target="_blank"
                   rel="noreferrer"
-                  className="underline text-[#a3f7bf]"
+                  className="underline"
+                  style={{ color: "var(--cobalt)" }}
                 >
                   openrouter.ai/keys
                 </a>{" "}
-                for unlimited personal testing.
+                if the demo quota is exhausted.
               </p>
               <div className="flex gap-2 flex-wrap">
                 <input
@@ -956,23 +894,24 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   value={byokDraft}
                   onChange={(e) => setByokDraft(e.target.value)}
                   placeholder="sk-or-v1-..."
-                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded text-xs text-white outline-none"
+                  className="flex-1 min-w-[220px] px-3 py-1.5 text-xs outline-none"
                   style={{
-                    background: "rgba(0,0,0,0.45)",
-                    border: "1px solid rgba(255,255,255,0.2)",
+                    backgroundColor: "#ffffff",
+                    border: "1px solid var(--rule)",
+                    borderRadius: "2px",
                   }}
                 />
                 <button
                   type="button"
                   onClick={saveByokKey}
-                  className="px-3 py-1.5 rounded text-xs font-semibold cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-medium cursor-pointer"
                   style={{
-                    background: "rgba(163, 247, 191, 0.2)",
-                    border: "1px solid rgba(163, 247, 191, 0.6)",
-                    color: "#a3f7bf",
+                    backgroundColor: "var(--ink)",
+                    color: "#ffffff",
+                    borderRadius: "2px",
                   }}
                 >
-                  Save Key
+                  Save
                 </button>
                 {byokKey && (
                   <button
@@ -980,13 +919,13 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                     onClick={() => {
                       setByokDraft("");
                       setByokKey("");
-                      setShowKeyModal(false);
+                      setShowKeyPanel(false);
                     }}
-                    className="px-3 py-1.5 rounded text-xs cursor-pointer"
+                    className="px-3 py-1.5 text-xs cursor-pointer"
                     style={{
-                      background: "rgba(255, 77, 77, 0.16)",
-                      border: "1px solid rgba(255, 110, 110, 0.4)",
-                      color: "#ffd6d6",
+                      border: "1px solid var(--rule)",
+                      color: "var(--rose)",
+                      borderRadius: "2px",
                     }}
                   >
                     Clear
@@ -996,15 +935,15 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {/* Messages & Demos Stream */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
+          {/* Conversation Stream */}
+          <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-6 space-y-6">
             {activeSession.messages.map((msg) => (
               <div
                 key={msg.id}
                 className="flex flex-col"
                 style={{ alignItems: msg.role === "user" ? "flex-end" : "flex-start" }}
               >
-                {/* Collapsible Telemetry Trace Pill */}
+                {/* Telemetry Line */}
                 {msg.role === "aethelia" && msg.trace && msg.trace.length > 0 && (
                   <div className="mb-1.5 max-w-[95%]">
                     <button
@@ -1012,53 +951,38 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                       onClick={() =>
                         setExpandedTraces((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))
                       }
-                      className="text-[10px] px-2.5 py-1 rounded-full flex items-center gap-2 cursor-pointer transition-colors"
-                      style={{
-                        fontFamily: "var(--font-space-mono), monospace",
-                        background: "rgba(255,255,255,0.06)",
-                        border: "1px solid rgba(255,255,255,0.12)",
-                        color: "rgba(255,255,255,0.65)",
-                      }}
+                      className="text-[11px] tabular-nums cursor-pointer hover:underline"
+                      style={{ color: "var(--ink-muted)" }}
                     >
-                      <span style={{ color: "#a3f7bf" }}>●</span>
-                      <span>
-                        {msg.modelUsed || "routed"} ·{" "}
-                        {msg.elapsedMs ? `${(msg.elapsedMs / 1000).toFixed(1)}s` : "done"} ·{" "}
-                        {msg.usage || 0} tok
-                      </span>
-                      <span className="text-white/40">
-                        {expandedTraces[msg.id] ? "▲" : "▼"}
-                      </span>
+                      {msg.modelUsed || "routed"} ·{" "}
+                      {msg.elapsedMs ? `${(msg.elapsedMs / 1000).toFixed(1)}s` : "done"} ·{" "}
+                      {msg.usage || 0} tok · {expandedTraces[msg.id] ? "Hide trace" : "Trace"}
                     </button>
 
                     {expandedTraces[msg.id] && (
                       <div
-                        className="mt-1.5 p-2.5 rounded-lg text-[10px] space-y-1"
+                        className="mt-1.5 pl-3 py-1 space-y-1 text-[11px]"
                         style={{
-                          fontFamily: "var(--font-space-mono), monospace",
-                          background: "rgba(0,0,0,0.45)",
-                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderLeft: "1px solid var(--rule)",
+                          color: "var(--ink-muted)",
                         }}
                       >
                         {msg.trace.map((item) => (
-                          <div key={item.id} className="flex items-start gap-2">
+                          <div key={item.id}>
                             <span
+                              className="font-medium mr-2"
                               style={{
                                 color:
                                   item.status === "success"
-                                    ? "#a3f7bf"
+                                    ? "var(--cobalt)"
                                     : item.status === "warn"
-                                      ? "#ffee00"
-                                      : "#ff8080",
+                                      ? "var(--ink)"
+                                      : "var(--rose)",
                               }}
                             >
-                              {item.status === "success"
-                                ? "✓"
-                                : item.status === "warn"
-                                  ? "!"
-                                  : "✕"}
+                              [{item.status.toUpperCase()}]
                             </span>
-                            <span className="text-white/75">{item.message}</span>
+                            <span>{item.message}</span>
                           </div>
                         ))}
                       </div>
@@ -1066,9 +990,9 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   </div>
                 )}
 
-                {/* Cached Visual Audit Card */}
+                {/* Visual Audit Note */}
                 {msg.role === "aethelia" && msg.visualAudit && (
-                  <div className="mb-2 w-full max-w-[95%]">
+                  <div className="mb-2.5 w-full max-w-2xl">
                     <button
                       type="button"
                       onClick={() =>
@@ -1077,25 +1001,17 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                           [msg.id]: !prev[msg.id],
                         }))
                       }
-                      className="text-[10px] px-2.5 py-1 rounded-md cursor-pointer"
-                      style={{
-                        fontFamily: "var(--font-space-mono), monospace",
-                        background: "rgba(120, 180, 255, 0.12)",
-                        border: "1px solid rgba(120, 180, 255, 0.3)",
-                        color: "#b7d8ff",
-                      }}
+                      className="text-[11px] font-medium underline underline-offset-4 cursor-pointer"
+                      style={{ color: "var(--cobalt)" }}
                     >
-                      👁️ Vision Observer Layout Audit{" "}
-                      {expandedVisuals[msg.id] ? "▲" : "▼"}
+                      {expandedVisuals[msg.id] ? "Hide visual audit" : "View visual inspection"}
                     </button>
                     {expandedVisuals[msg.id] && (
                       <div
-                        className="mt-1.5 p-3 rounded-lg text-xs text-white/80 whitespace-pre-wrap"
+                        className="mt-2 pl-4 py-1 text-xs whitespace-pre-wrap leading-relaxed"
                         style={{
-                          fontFamily: "var(--font-space-mono), monospace",
-                          background: "rgba(10, 20, 45, 0.75)",
-                          border: "1px solid rgba(120, 180, 255, 0.25)",
-                          lineHeight: 1.5,
+                          borderLeft: "2px solid var(--cobalt)",
+                          color: "var(--ink-muted)",
                         }}
                       >
                         {msg.visualAudit}
@@ -1104,159 +1020,131 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   </div>
                 )}
 
-                {/* User Attached Thumbnail */}
+                {/* Uploaded Screenshot */}
                 {msg.role === "user" && msg.imagePreviewUrl && (
                   <div className="mb-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={msg.imagePreviewUrl}
                       alt="Uploaded UI screenshot"
-                      className="rounded-lg max-h-44 object-contain"
-                      style={{ border: "1px solid rgba(255,255,255,0.25)" }}
+                      className="max-h-48 object-contain"
+                      style={{ border: "1px solid var(--rule)", borderRadius: "2px" }}
                     />
                   </div>
                 )}
 
-                {/* Main Bubble or Structured Spec Card */}
+                {/* Final Specification Blueprint Sheet OR Editorial Dialogue */}
                 {msg.role === "aethelia" && msg.messageType === "final_prompt" ? (
-                  <div
-                    className="w-full max-w-[96%] rounded-xl overflow-hidden"
+                  <article
+                    className="w-full max-w-3xl"
                     style={{
-                      background: "rgba(8, 10, 26, 0.9)",
-                      border: "1px solid rgba(100, 255, 150, 0.45)",
-                      boxShadow: "0 8px 32px rgba(100, 255, 150, 0.12)",
+                      backgroundColor: "#ffffff",
+                      border: "1px solid var(--rule)",
+                      borderLeft: "3px solid var(--cobalt)",
+                      borderRadius: "2px",
                     }}
                   >
                     <div
-                      className="flex items-center justify-between px-4 py-2.5 flex-wrap gap-2"
-                      style={{
-                        borderBottom: "1px solid rgba(100, 255, 150, 0.2)",
-                        background: "rgba(100, 255, 150, 0.06)",
-                        fontFamily: "var(--font-space-mono), monospace",
-                      }}
+                      className="px-5 py-3 flex items-center justify-between flex-wrap gap-2"
+                      style={{ borderBottom: "1px solid var(--rule)" }}
                     >
-                      <span className="text-[10px] tracking-widest uppercase text-[#a3f7bf] font-bold">
-                        Dev-Ready Tech Spec
+                      <span className="text-xs font-semibold uppercase tracking-wider">
+                        Technical Specification
                       </span>
                       {msg.specAudit && (
-                        <span className="text-[10px] text-white/75">
-                          Audit: {msg.specAudit.passedCount}/{msg.specAudit.totalCount} passed
+                        <span
+                          className="text-xs tabular-nums font-medium"
+                          style={{
+                            color:
+                              msg.specAudit.passedCount === msg.specAudit.totalCount
+                                ? "var(--cobalt)"
+                                : "var(--rose)",
+                          }}
+                        >
+                          {msg.specAudit.passedCount}/{msg.specAudit.totalCount} audit checks passed
                         </span>
                       )}
                     </div>
 
                     {msg.specAudit && (
                       <div
-                        className="flex flex-wrap gap-1.5 px-4 py-2.5"
+                        className="px-5 py-2 text-[11px] flex flex-wrap gap-x-4 gap-y-1"
                         style={{
-                          borderBottom: "1px solid rgba(255,255,255,0.06)",
-                          fontFamily: "var(--font-space-mono), monospace",
+                          borderBottom: "1px solid var(--rule)",
+                          color: "var(--ink-muted)",
                         }}
                       >
                         {msg.specAudit.checks.map((check) => (
-                          <span
-                            key={check.id}
-                            title={check.detail}
-                            className="text-[10px] px-2 py-0.5 rounded"
-                            style={{
-                              background: check.passed
-                                ? "rgba(163, 247, 191, 0.12)"
-                                : "rgba(255, 210, 100, 0.14)",
-                              border: check.passed
-                                ? "1px solid rgba(163, 247, 191, 0.35)"
-                                : "1px solid rgba(255, 210, 100, 0.4)",
-                              color: check.passed ? "#a3f7bf" : "#ffe08a",
-                            }}
-                          >
-                            {check.passed ? "✓" : "!"} {check.label}
+                          <span key={check.id} title={check.detail}>
+                            <span
+                              style={{
+                                color: check.passed ? "var(--cobalt)" : "var(--rose)",
+                              }}
+                            >
+                              {check.passed ? "✓" : "!"}
+                            </span>{" "}
+                            {check.label}
                           </span>
                         ))}
                       </div>
                     )}
 
-                    <div
-                      className="px-4 py-4 text-[13px] text-[#c7fbe0] whitespace-pre-wrap break-words"
-                      style={{
-                        fontFamily: "var(--font-space-mono), monospace",
-                        lineHeight: 1.65,
-                      }}
-                    >
+                    <div className="px-5 py-4 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">
                       {msg.text}
                     </div>
 
                     <div
-                      className="flex items-center gap-2 px-4 py-2.5 flex-wrap"
+                      className="px-5 py-2.5 flex items-center gap-5 text-xs"
                       style={{
-                        borderTop: "1px solid rgba(255,255,255,0.08)",
-                        background: "rgba(0,0,0,0.25)",
-                        fontFamily: "var(--font-space-mono), monospace",
+                        borderTop: "1px solid var(--rule)",
+                        backgroundColor: "rgba(18, 20, 29, 0.02)",
                       }}
                     >
                       <button
                         type="button"
                         onClick={() => copyText(`raw-${msg.id}`, msg.text)}
-                        className="px-2.5 py-1 rounded text-[11px] cursor-pointer"
-                        style={{
-                          background: "rgba(163, 247, 191, 0.14)",
-                          border: "1px solid rgba(163, 247, 191, 0.4)",
-                          color: "#a3f7bf",
-                        }}
+                        className="font-medium cursor-pointer hover:underline"
+                        style={{ color: "var(--cobalt)" }}
                       >
-                        {copiedKey === `raw-${msg.id}` ? "✓ Copied Prompt" : "Copy Prompt"}
+                        {copiedKey === `raw-${msg.id}` ? "Copied prompt" : "Copy prompt"}
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          copyText(`md-${msg.id}`, formatMarkdownExport(msg))
-                        }
-                        className="px-2.5 py-1 rounded text-[11px] text-white/80 cursor-pointer"
-                        style={{
-                          background: "rgba(255,255,255,0.07)",
-                          border: "1px solid rgba(255,255,255,0.16)",
-                        }}
+                        onClick={() => copyText(`md-${msg.id}`, formatMarkdownExport(msg))}
+                        className="cursor-pointer hover:underline"
+                        style={{ color: "var(--ink-muted)" }}
                       >
-                        {copiedKey === `md-${msg.id}` ? "✓ Copied .md" : "Copy Markdown"}
+                        {copiedKey === `md-${msg.id}` ? "Copied markdown" : "Copy markdown"}
                       </button>
                       <button
                         type="button"
                         onClick={() => downloadSpecMarkdown(msg)}
-                        className="px-2.5 py-1 rounded text-[11px] text-white/80 cursor-pointer"
-                        style={{
-                          background: "rgba(255,255,255,0.07)",
-                          border: "1px solid rgba(255,255,255,0.16)",
-                        }}
+                        className="cursor-pointer hover:underline"
+                        style={{ color: "var(--ink-muted)" }}
                       >
-                        Download .md
+                        Export .md
                       </button>
                     </div>
+                  </article>
+                ) : msg.role === "user" ? (
+                  <div
+                    className="px-4 py-2.5 text-sm leading-relaxed max-w-[80%]"
+                    style={{
+                      backgroundColor: "var(--paper-alt)",
+                      border: "1px solid var(--rule)",
+                      borderRadius: "2px",
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {msg.text}
                   </div>
                 ) : (
-                  <>
+                  <div className="max-w-2xl">
                     <div
+                      className="font-editorial italic text-xl leading-relaxed whitespace-pre-wrap"
                       style={{
-                        maxWidth: "85%",
-                        padding: "12px 18px",
-                        borderRadius:
-                          msg.role === "user"
-                            ? "18px 18px 4px 18px"
-                            : "18px 18px 18px 4px",
-                        background:
-                          msg.role === "user"
-                            ? "linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.05))"
-                            : "linear-gradient(135deg, rgba(160,120,255,0.22), rgba(110,75,245,0.1))",
-                        border:
-                          msg.role === "user"
-                            ? "1px solid rgba(255,255,255,0.28)"
-                            : "1px solid rgba(180,140,255,0.4)",
-                        color: "#ffffff",
-                        fontSize: msg.role === "aethelia" ? "16px" : "15px",
-                        lineHeight: 1.6,
-                        fontFamily:
-                          msg.role === "aethelia"
-                            ? "var(--font-cormorant), serif"
-                            : "inherit",
-                        fontStyle: msg.role === "aethelia" ? "italic" : "normal",
-                        whiteSpace: "pre-wrap",
+                        color: "var(--ink)",
                         overflowWrap: "anywhere",
                       }}
                     >
@@ -1266,144 +1154,143 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                       <button
                         type="button"
                         onClick={() => copyText(`msg-${msg.id}`, msg.text)}
-                        className="mt-1 text-[11px] text-white/45 hover:text-white/80 cursor-pointer px-1"
-                        style={{ fontFamily: "var(--font-space-mono), monospace" }}
+                        className="mt-1.5 text-[11px] cursor-pointer hover:underline"
+                        style={{ color: "var(--ink-muted)" }}
                       >
-                        {copiedKey === `msg-${msg.id}` ? "✓ Copied" : "Copy"}
+                        {copiedKey === `msg-${msg.id}` ? "Copied" : "Copy"}
                       </button>
                     )}
-                  </>
+                  </div>
                 )}
               </div>
             ))}
 
-            {/* 1-Click Demo Starters for First-Time Visitors */}
+            {/* Hairline Starter Prompts (No SaaS Cards) */}
             {showStarters && (
-              <div className="pt-2">
-                <div
-                  className="text-[10px] tracking-widest uppercase text-white/45 mb-2.5"
-                  style={{ fontFamily: "var(--font-space-mono), monospace" }}
+              <div className="pt-4 max-w-2xl">
+                <p
+                  className="text-[11px] uppercase tracking-wider mb-2"
+                  style={{ color: "var(--ink-muted)" }}
                 >
-                  Try a 1-click test case (or attach a screenshot below)
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  Reference prompts
+                </p>
+                <div style={{ borderTop: "1px solid var(--rule)" }}>
                   {DEMO_SCENARIOS.map((demo) => (
                     <button
                       key={demo.id}
                       type="button"
                       onClick={() => sendMessage(demo.prompt, demo.preset)}
-                      className="text-left p-3.5 rounded-xl transition-all cursor-pointer hover:translate-y-[-1px]"
-                      style={{
-                        background: "rgba(255,255,255,0.05)",
-                        border: "1px solid rgba(255,255,255,0.14)",
-                      }}
+                      className="w-full text-left py-3.5 px-1 flex items-baseline justify-between gap-4 group cursor-pointer transition-colors hover:bg-black/[0.02]"
+                      style={{ borderBottom: "1px solid var(--rule)" }}
                     >
-                      <div
-                        className="text-[9px] uppercase tracking-wider text-[#d9a8ff] mb-1"
-                        style={{ fontFamily: "var(--font-space-mono), monospace" }}
+                      <div className="flex items-baseline gap-4 min-w-0">
+                        <span
+                          className="text-xs tabular-nums flex-shrink-0"
+                          style={{ color: "var(--cobalt)" }}
+                        >
+                          {demo.index}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium" style={{ color: "var(--ink)" }}>
+                            {demo.title}
+                          </div>
+                          <div
+                            className="text-xs truncate mt-0.5"
+                            style={{ color: "var(--ink-muted)" }}
+                          >
+                            {demo.category} — {demo.prompt}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className="text-xs flex-shrink-0 transition-transform group-hover:translate-x-1"
+                        style={{ color: "var(--cobalt)" }}
                       >
-                        {demo.badge}
-                      </div>
-                      <div className="text-sm font-semibold text-white mb-1">
-                        {demo.title}
-                      </div>
-                      <div className="text-xs text-white/55 line-clamp-2">
-                        {demo.prompt}
-                      </div>
+                        →
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Live Pipeline Telemetry Terminal */}
+            {/* Live Pipeline Status */}
             {isStreaming && (
               <div
-                className="p-3.5 rounded-xl max-w-[92%] space-y-2"
-                style={{
-                  background: "rgba(8, 10, 28, 0.85)",
-                  border: "1px solid rgba(180, 140, 255, 0.35)",
-                  fontFamily: "var(--font-space-mono), monospace",
-                  fontSize: "11px",
-                }}
+                className="pl-4 py-1 max-w-xl space-y-1 text-xs"
+                style={{ borderLeft: "2px solid var(--cobalt)" }}
               >
-                <div className="text-[10px] uppercase tracking-widest text-[#d9a8ff]">
-                  Live Architect Pipeline
+                <div className="font-medium" style={{ color: "var(--ink)" }}>
+                  Routing specification pipeline
                 </div>
                 {liveTrace.length === 0 && (
-                  <div className="text-white/70">Initializing pipeline...</div>
+                  <div style={{ color: "var(--ink-muted)" }}>Initializing request...</div>
                 )}
                 {liveTrace.map((t) => (
-                  <div key={t.id} className="flex items-start gap-2">
+                  <div key={t.id} style={{ color: "var(--ink-muted)" }}>
                     <span
+                      className="mr-2 font-medium"
                       style={{
                         color:
-                          t.status === "running"
-                            ? "#ffee00"
-                            : t.status === "success"
-                              ? "#a3f7bf"
-                              : t.status === "warn"
-                                ? "#ffd080"
-                                : "#ff8080",
+                          t.status === "success"
+                            ? "var(--cobalt)"
+                            : t.status === "error"
+                              ? "var(--rose)"
+                              : "var(--ink)",
                       }}
                     >
                       {t.status === "running"
-                        ? "◌"
+                        ? "..."
                         : t.status === "success"
-                          ? "✓"
+                          ? "OK"
                           : t.status === "warn"
-                            ? "!"
-                            : "✕"}
+                            ? "RETRY"
+                            : "ERR"}
                     </span>
-                    <span className="text-white/80">{t.message}</span>
+                    <span>{t.message}</span>
                   </div>
                 ))}
                 {liveVisualAudit && (
-                  <div className="mt-2 pt-2 border-t border-white/10 text-[11px] text-[#b7d8ff]">
-                    👁️ Visual Audit captured — synthesizing spec...
+                  <div style={{ color: "var(--cobalt)" }}>
+                    Visual audit captured — synthesizing spec...
                   </div>
                 )}
               </div>
             )}
 
-            {/* Actionable Error / Quota Banner */}
+            {/* Actionable Error Banner */}
             {errorBanner && (
               <div
                 role="alert"
-                className="p-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
+                className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-xs"
                 style={{
-                  background: "rgba(255, 77, 77, 0.14)",
-                  border: "1px solid rgba(255, 110, 110, 0.45)",
-                  color: "#ffd6d6",
-                  fontFamily: "var(--font-space-mono), monospace",
-                  fontSize: "12px",
+                  backgroundColor: "rgba(181, 35, 48, 0.06)",
+                  border: "1px solid rgba(181, 35, 48, 0.35)",
+                  borderRadius: "2px",
+                  color: "var(--rose)",
                 }}
               >
                 <span className="flex-1 min-w-[200px]">{errorBanner.message}</span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   {errorBanner.needsByok && (
                     <button
                       type="button"
                       onClick={() => {
                         setByokDraft(byokKey);
-                        setShowKeyModal(true);
+                        setShowKeyPanel(true);
                       }}
-                      className="px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
-                      style={{
-                        background: "rgba(163, 247, 191, 0.18)",
-                        border: "1px solid rgba(163, 247, 191, 0.5)",
-                        color: "#a3f7bf",
-                      }}
+                      className="underline font-medium cursor-pointer"
+                      style={{ color: "var(--cobalt)" }}
                     >
-                      Add Free OpenRouter Key →
+                      Add OpenRouter key →
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setErrorBanner(null)}
-                    className="text-xs px-1 cursor-pointer"
+                    className="text-sm cursor-pointer"
                   >
-                    ✕
+                    ×
                   </button>
                 </div>
               </div>
@@ -1414,30 +1301,27 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
 
           {/* Composer */}
           <div
-            className="px-4 sm:px-6 py-3.5 flex-shrink-0"
-            style={{
-              borderTop: "1px solid rgba(255,255,255,0.12)",
-              background: "rgba(0,0,0,0.18)",
-            }}
+            className="px-5 sm:px-8 py-4 flex-shrink-0"
+            style={{ borderTop: "1px solid var(--rule)" }}
           >
             {pendingImage && (
               <div
-                className="mb-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg"
+                className="mb-2.5 inline-flex items-center gap-3 px-3 py-1.5"
                 style={{
-                  background: "rgba(120, 180, 255, 0.12)",
-                  border: "1px solid rgba(120, 180, 255, 0.35)",
-                  fontFamily: "var(--font-space-mono), monospace",
+                  backgroundColor: "#ffffff",
+                  border: "1px solid var(--rule)",
+                  borderRadius: "2px",
                 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={pendingImage.dataUrl}
-                  alt="Pending screenshot preview"
-                  className="w-9 h-9 rounded object-cover"
+                  alt="Screenshot preview"
+                  className="w-8 h-8 object-cover"
                 />
-                <div className="text-[10px] text-white/85">
-                  <div className="max-w-[180px] truncate">{pendingImage.name}</div>
-                  <div className="text-white/50">
+                <div className="text-[11px]">
+                  <div className="max-w-[180px] truncate font-medium">{pendingImage.name}</div>
+                  <div className="tabular-nums" style={{ color: "var(--ink-muted)" }}>
                     {pendingImage.width}×{pendingImage.height} · {pendingImage.sizeKb} KB
                   </div>
                 </div>
@@ -1445,18 +1329,19 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   type="button"
                   aria-label="Remove screenshot"
                   onClick={() => setPendingImage(null)}
-                  className="text-xs text-white/70 hover:text-white cursor-pointer pl-1"
+                  className="text-sm cursor-pointer pl-1"
                 >
-                  ✕
+                  ×
                 </button>
               </div>
             )}
 
             <div
-              className="flex items-end gap-2 px-3 py-2 rounded-xl"
+              className="flex items-end gap-2 px-3 py-2"
               style={{
-                background: "rgba(255,255,255,0.07)",
-                border: "1px solid rgba(255,255,255,0.2)",
+                backgroundColor: "#ffffff",
+                border: "1px solid rgba(18, 20, 29, 0.22)",
+                borderRadius: "2px",
               }}
             >
               <input
@@ -1474,10 +1359,11 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 aria-label="Attach UI screenshot"
-                title="Attach UI screenshot (PNG/JPG/WebP)"
+                title="Attach screenshot (PNG/JPG/WebP)"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isStreaming}
-                className="p-1.5 rounded text-white/70 hover:text-white cursor-pointer flex-shrink-0"
+                className="p-1.5 cursor-pointer flex-shrink-0 transition-opacity hover:opacity-60"
+                style={{ color: "var(--ink-muted)" }}
               >
                 <svg
                   width="18"
@@ -1485,7 +1371,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
@@ -1511,23 +1397,21 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 placeholder={
                   isListening
                     ? "Listening..."
-                    : "Describe a component, paste a UI screenshot (Ctrl+V), or report a layout bug..."
+                    : "Describe a component, paste a screenshot (Ctrl+V), or report a layout issue..."
                 }
                 style={{
                   flex: 1,
                   background: "transparent",
                   border: "none",
                   outline: "none",
-                  color: "#ffffff",
-                  fontSize: "15px",
-                  fontFamily: "var(--font-cormorant), serif",
-                  fontStyle: "italic",
+                  color: "var(--ink)",
+                  fontSize: "14px",
                   minWidth: 0,
                   resize: "none",
                   overflowY: "auto",
                   scrollbarWidth: "none",
-                  padding: "3px 0",
-                  lineHeight: "1.4",
+                  padding: "4px 0",
+                  lineHeight: "1.45",
                 }}
               />
 
@@ -1535,9 +1419,9 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={toggleListen}
                 aria-label={isListening ? "Stop voice typing" : "Start voice typing"}
-                title="Voice Typing"
+                title="Voice typing"
                 className="p-1.5 cursor-pointer flex-shrink-0"
-                style={{ color: isListening ? "#ff4d4d" : "rgba(255,255,255,0.65)" }}
+                style={{ color: isListening ? "var(--rose)" : "var(--ink-muted)" }}
               >
                 <svg
                   width="18"
@@ -1545,7 +1429,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
@@ -1560,16 +1444,15 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={() => sendMessage()}
                 disabled={!canSend}
-                className="px-4 py-2 rounded-lg text-xs font-semibold tracking-widest flex-shrink-0"
+                className="px-4 py-1.5 text-xs font-medium flex-shrink-0 transition-colors"
                 style={{
-                  fontFamily: "var(--font-space-mono), monospace",
-                  background: canSend ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.06)",
-                  border: "1px solid rgba(255,255,255,0.3)",
-                  color: canSend ? "#ffffff" : "rgba(255,255,255,0.4)",
+                  backgroundColor: canSend ? "var(--ink)" : "rgba(18, 20, 29, 0.12)",
+                  color: canSend ? "#ffffff" : "var(--ink-muted)",
+                  borderRadius: "2px",
                   cursor: canSend ? "pointer" : "not-allowed",
                 }}
               >
-                {isStreaming ? "..." : "SEND"}
+                {isStreaming ? "Wait" : "Send"}
               </button>
             </div>
           </div>
