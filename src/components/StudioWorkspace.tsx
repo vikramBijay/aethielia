@@ -68,7 +68,7 @@ const MAX_INPUT_CHARS = 6000;
 const INITIAL_GREETING: ChatMessage = {
   id: 0,
   role: "aethelia",
-  text: "Describe a component, paste a UI screenshot, or select a reference prompt below.",
+  text: "Tell me what you want to build or fix, paste a screenshot, or pick an example below.",
 };
 
 const STACK_OPTIONS: Array<{ value: StackPreset; label: string }> = [
@@ -88,16 +88,16 @@ const DEMO_SCENARIOS: Array<{
   {
     index: "01",
     id: "hinglish-bug",
-    category: "Uncertainty Gate",
-    title: "Ambiguous Hinglish navigation defect",
+    category: "Asks first",
+    title: "Messy Hinglish navbar bug",
     preset: "auto",
     prompt: "nav uper niche hai, logo skewed hai aur menu items chipke hue hain",
   },
   {
     index: "02",
     id: "contradiction",
-    category: "Conflict Audit",
-    title: "Contradictory navbar layout & vague adjectives",
+    category: "Catches clashes",
+    title: "Navbar with conflicting rules",
     preset: "react-tailwind",
     prompt:
       "Create a React Tailwind navbar where the logo is centered horizontally and also on the left with menu on the right, subtle border, hover turns white to a lighter shade, break at < 600px",
@@ -105,8 +105,8 @@ const DEMO_SCENARIOS: Array<{
   {
     index: "03",
     id: "datatable",
-    category: "Complex Spec",
-    title: "Enterprise dashboard data table (.tsx)",
+    category: "Detailed prompt",
+    title: "Dashboard table with search & sorting",
     preset: "nextjs-tailwind",
     prompt:
       "Build a Next.js App Router TypeScript (.tsx) dashboard data table with Tailwind CSS: sticky header, sortable columns (name, status, updatedAt), client-side search input, row selection checkboxes with conditional bulk delete bar, loading skeleton state, empty state, keyboard focus states, and mobile stacked card view below md.",
@@ -128,7 +128,7 @@ function nextSessionMeta(): { id: string; updatedAt: number } {
 function createEmptySession(id = "session-initial"): SpecSession {
   return {
     id,
-    title: "Untitled Spec",
+    title: "New chat",
     updatedAt: 0,
     stackPreset: "auto",
     tokens: 0,
@@ -314,7 +314,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
     const meta = nextSessionMeta();
     const newSession: SpecSession = {
       id: meta.id,
-      title: "Untitled Spec",
+      title: "New chat",
       updatedAt: meta.updatedAt,
       stackPreset: activeSession.stackPreset,
       tokens: 0,
@@ -665,7 +665,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
             style={{ borderBottom: "1px solid var(--rule)" }}
           >
             <span className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--ink-muted)" }}>
-              Index
+              Chats
             </span>
             <button
               type="button"
@@ -674,7 +674,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               className="text-xs font-medium underline underline-offset-4 cursor-pointer transition-opacity hover:opacity-70"
               style={{ color: "var(--cobalt)" }}
             >
-              + New spec
+              + New chat
             </button>
           </div>
 
@@ -753,18 +753,25 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                aria-label="Toggle session index"
+                aria-label="Toggle chats list"
                 onClick={() => setShowSidebarMobile((v) => !v)}
                 className="md:hidden px-2 py-1 text-xs cursor-pointer"
                 style={{ border: "1px solid var(--rule)", borderRadius: "2px" }}
               >
-                Index
+                Chats
               </button>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/rose.png"
+                alt=""
+                aria-hidden="true"
+                style={{ height: "22px", width: "auto", objectFit: "contain" }}
+              />
               <span className="font-editorial text-2xl font-normal tracking-wide">
                 Aethelia
               </span>
               <span className="text-xs hidden sm:inline" style={{ color: "var(--ink-muted)" }}>
-                / Studio
+                / Workspace
               </span>
             </div>
 
@@ -827,7 +834,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
             }}
           >
             <div className="flex items-center gap-4">
-              <span style={{ color: "var(--ink-muted)" }}>Target</span>
+              <span style={{ color: "var(--ink-muted)" }}>Stack</span>
               {STACK_OPTIONS.map((opt) => {
                 const active = activeSession.stackPreset === opt.value;
                 return (
@@ -1049,7 +1056,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                       style={{ borderBottom: "1px solid var(--rule)" }}
                     >
                       <span className="text-xs font-semibold uppercase tracking-wider">
-                        Technical Specification
+                        Ready Prompt
                       </span>
                       {msg.specAudit && (
                         <span
@@ -1061,7 +1068,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                                 : "var(--rose)",
                           }}
                         >
-                          {msg.specAudit.passedCount}/{msg.specAudit.totalCount} audit checks passed
+                          {msg.specAudit.passedCount}/{msg.specAudit.totalCount} checks passed
                         </span>
                       )}
                     </div>
@@ -1172,7 +1179,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                   className="text-[11px] uppercase tracking-wider mb-2"
                   style={{ color: "var(--ink-muted)" }}
                 >
-                  Reference prompts
+                  Try an example
                 </p>
                 <div style={{ borderTop: "1px solid var(--rule)" }}>
                   {DEMO_SCENARIOS.map((demo) => (
@@ -1221,7 +1228,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 style={{ borderLeft: "2px solid var(--cobalt)" }}
               >
                 <div className="font-medium" style={{ color: "var(--ink)" }}>
-                  Routing specification pipeline
+                  Working on your request
                 </div>
                 {liveTrace.length === 0 && (
                   <div style={{ color: "var(--ink-muted)" }}>Initializing request...</div>
@@ -1397,7 +1404,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 placeholder={
                   isListening
                     ? "Listening..."
-                    : "Describe a component, paste a screenshot (Ctrl+V), or report a layout issue..."
+                    : "Describe what you want to build, or paste a screenshot (Ctrl+V)..."
                 }
                 style={{
                   flex: 1,

@@ -352,7 +352,7 @@ export async function POST(req: Request) {
             code: "QUOTA_EXHAUSTED",
             needsByok: true,
             message:
-              "Shared free demo quota (50 req/day) is exhausted. Click 🔑 Key in the header to paste your own free OpenRouter API key and continue immediately.",
+              "Daily free limit reached (50 req/day on this OpenRouter key). Click 'API key' at the top right to paste another free OpenRouter key and keep going.",
           });
         } else {
           const message = error instanceof Error ? error.message : "Unknown upstream error";
