@@ -5,39 +5,57 @@ import GirlImage from "@/components/GirlImage";
 import InfoModal from "@/components/InfoModal";
 import StudioWorkspace from "@/components/StudioWorkspace";
 
-const PIPELINE_NOTES = [
+const STEPS = [
   {
     index: "01",
-    title: "Visual Inspection",
-    detail: "Reads pasted screenshots to capture alignment, overlap, and spacing before writing code.",
+    title: "Sees your screen",
+    detail: "Paste a screenshot so it spots spacing and layout issues instead of guessing.",
   },
   {
     index: "02",
-    title: "Uncertainty Gate",
-    detail: "Refuses silent guesswork—asks up to three targeted questions when requirements conflict.",
+    title: "Asks before assuming",
+    detail: "When something is unclear or clashes, it asks up to three quick questions first.",
   },
   {
     index: "03",
-    title: "Audited Specification",
-    detail: "Outputs exact React, Next.js, and Tailwind prompts checked against banned vague terms.",
+    title: "Gives a clean prompt",
+    detail: "Hands you a step-by-step prompt with exact Tailwind classes and no vague words.",
   },
 ];
 
 export default function Home() {
   const [studioOpen, setStudioOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [isColored, setIsColored] = useState(false);
 
   return (
     <div
-      className="min-h-screen flex flex-col justify-between"
+      data-theme={isColored ? "rose" : "ink"}
+      className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col theme-shift"
       style={{ backgroundColor: "var(--paper)", color: "var(--ink)" }}
     >
-      {/* Editorial Top Header */}
+      {/* Top Bar */}
       <header
-        className="w-full px-6 sm:px-12 py-5 flex items-center justify-between"
+        className="w-full px-6 sm:px-12 py-4 flex items-center justify-between flex-shrink-0 theme-shift"
         style={{ borderBottom: "1px solid var(--rule)" }}
       >
-        <div className="flex items-baseline gap-4">
+        <div className="flex items-center gap-3">
+          {/* Botanical Rose Crest — blooms into colour alongside the portrait */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/rose.png"
+            alt=""
+            aria-hidden="true"
+            style={{
+              height: "28px",
+              width: "auto",
+              objectFit: "contain",
+              filter: isColored
+                ? "grayscale(0%) saturate(1.05)"
+                : "grayscale(100%) contrast(1.05) opacity(0.7)",
+              transition: "filter 2.4s cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+          />
           <span
             className="font-editorial text-xl font-medium tracking-wide"
             style={{ color: "var(--ink)" }}
@@ -45,7 +63,7 @@ export default function Home() {
             Aethelia
           </span>
           <span className="text-xs hidden sm:inline" style={{ color: "var(--ink-muted)" }}>
-            No. 01 · Specification Architect
+            · UI Prompt Helper
           </span>
         </div>
 
@@ -53,47 +71,41 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
-            className="transition-colors cursor-pointer hover:opacity-70"
+            className="transition-opacity cursor-pointer hover:opacity-70"
             style={{ color: "var(--ink-muted)" }}
           >
-            Colophon
+            About
           </button>
           <button
             type="button"
             onClick={() => setStudioOpen(true)}
-            className="px-4 py-2 text-xs font-medium tracking-wide transition-colors cursor-pointer"
+            className="px-4 py-2 text-xs font-medium tracking-wide cursor-pointer theme-shift"
             style={{
-              backgroundColor: "var(--ink)",
+              backgroundColor: isColored ? "var(--accent)" : "var(--ink)",
               color: "#ffffff",
               borderRadius: "2px",
             }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "var(--cobalt)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "var(--ink)";
-            }}
           >
-            Open Studio →
+            Open Workspace →
           </button>
         </nav>
       </header>
 
-      {/* Asymmetric Main Composition */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-6 sm:px-12 pt-10 pb-8 lg:py-0 grid grid-cols-1 lg:grid-cols-12 items-end gap-10 lg:gap-8">
-        {/* Left Editorial Column */}
-        <section className="lg:col-span-6 lg:self-center py-4 lg:py-12">
+      {/* Main Single-Viewport Editorial Layout (Zero Desktop Scroll) */}
+      <main className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-6 sm:px-12 pt-8 lg:pt-0 grid grid-cols-1 lg:grid-cols-12 items-end gap-8">
+        {/* Left Column */}
+        <section className="lg:col-span-6 lg:self-center py-2 lg:py-6">
           <p
-            className="seq-title text-xs font-medium tracking-widest uppercase mb-4"
-            style={{ color: "var(--cobalt)" }}
+            className="seq-title text-xs font-medium tracking-widest uppercase mb-3 theme-shift"
+            style={{ color: "var(--accent)" }}
           >
-            Frontend Specification Architect
+            Clear UI Prompts
           </p>
 
           <h1
             className="seq-title font-editorial font-normal leading-[0.94] tracking-tight"
             style={{
-              fontSize: "clamp(54px, 7.5vw, 108px)",
+              fontSize: "clamp(52px, 7vw, 102px)",
               color: "var(--ink)",
             }}
           >
@@ -101,34 +113,28 @@ export default function Home() {
           </h1>
 
           <p
-            className="seq-copy font-editorial italic mt-5 max-w-lg leading-relaxed"
+            className="seq-copy font-editorial italic mt-4 max-w-lg leading-relaxed"
             style={{
-              fontSize: "clamp(20px, 2vw, 25px)",
+              fontSize: "clamp(19px, 1.8vw, 23px)",
               color: "var(--ink-muted)",
             }}
           >
-            Drawn in cobalt ink. Built to turn UI screenshots and unstructured requests into
-            unambiguous engineering.
+            Drawn in blue ink. Built to turn rough UI ideas and screenshots into clear prompts you
+            can paste straight into any coding tool.
           </p>
 
-          <div className="seq-copy mt-8 flex flex-wrap items-center gap-6">
+          <div className="seq-copy mt-7 flex flex-wrap items-center gap-6">
             <button
               type="button"
               onClick={() => setStudioOpen(true)}
-              className="px-6 py-3 text-sm font-medium transition-colors cursor-pointer"
+              className="px-6 py-3 text-sm font-medium cursor-pointer theme-shift"
               style={{
-                backgroundColor: "var(--ink)",
+                backgroundColor: isColored ? "var(--accent)" : "var(--ink)",
                 color: "#ffffff",
                 borderRadius: "2px",
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = "var(--cobalt)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = "var(--ink)";
-              }}
             >
-              Enter Studio →
+              Start Writing →
             </button>
 
             <button
@@ -137,24 +143,24 @@ export default function Home() {
               className="text-sm underline underline-offset-4 transition-opacity hover:opacity-70 cursor-pointer"
               style={{ color: "var(--ink)" }}
             >
-              Read architecture notes
+              How it works
             </button>
           </div>
 
-          {/* Hairline Index — Zero Cards */}
+          {/* 3 Simple Hairline Rows */}
           <div
-            className="seq-copy mt-12 pt-2 max-w-lg"
+            className="seq-copy mt-9 pt-1 max-w-lg theme-shift"
             style={{ borderTop: "1px solid var(--rule)" }}
           >
-            {PIPELINE_NOTES.map((item) => (
+            {STEPS.map((item) => (
               <div
                 key={item.index}
-                className="py-3.5 grid grid-cols-12 gap-3 items-baseline"
+                className="py-3 grid grid-cols-12 gap-3 items-baseline theme-shift"
                 style={{ borderBottom: "1px solid var(--rule)" }}
               >
                 <span
-                  className="col-span-2 text-xs tabular-nums"
-                  style={{ color: "var(--cobalt)" }}
+                  className="col-span-2 text-xs tabular-nums theme-shift"
+                  style={{ color: "var(--accent)" }}
                 >
                   {item.index}
                 </span>
@@ -172,23 +178,11 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Right Artwork Column — Faces Left Toward Typography */}
+        {/* Right Artwork Column */}
         <section className="seq-plate lg:col-span-6 flex justify-center lg:justify-end items-end self-end">
-          <GirlImage />
+          <GirlImage colored={isColored} onColorChange={setIsColored} />
         </section>
       </main>
-
-      {/* Quiet Editorial Footer */}
-      <footer
-        className="w-full px-6 sm:px-12 py-4 flex items-center justify-between text-xs"
-        style={{
-          borderTop: "1px solid var(--rule)",
-          color: "var(--ink-muted)",
-        }}
-      >
-        <span>Aethelia · v1.0</span>
-        <span>Ink &amp; Structured Logic</span>
-      </footer>
 
       {studioOpen && <StudioWorkspace onClose={() => setStudioOpen(false)} />}
       {infoOpen && <InfoModal onClose={() => setInfoOpen(false)} />}

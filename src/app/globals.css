@@ -7,7 +7,15 @@
   --ink-muted: #5E6272;
   --cobalt: #1629D6;
   --rose: #B52330;
+  --accent: #1629D6;
   --rule: rgba(18, 20, 29, 0.14);
+}
+
+[data-theme="rose"] {
+  --paper: #F8F2F1;
+  --paper-alt: #F1E7E6;
+  --accent: #A62432;
+  --rule: rgba(74, 24, 34, 0.16);
 }
 
 html,
@@ -21,7 +29,7 @@ body {
 }
 
 ::selection {
-  background: var(--cobalt);
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -31,6 +39,13 @@ body {
 
 .font-ui {
   font-family: var(--font-dm-sans), system-ui, sans-serif;
+}
+
+.theme-shift {
+  transition:
+    background-color 2.4s cubic-bezier(0.22, 1, 0.36, 1),
+    color 2.4s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 2.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Single coordinated page entrance sequence */

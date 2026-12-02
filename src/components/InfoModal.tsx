@@ -10,9 +10,9 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Aethelia Architecture Notes"
+        aria-label="About Aethelia"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden"
+        className="w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
         style={{
           backgroundColor: "var(--paper)",
           color: "var(--ink)",
@@ -24,18 +24,19 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
           className="px-7 py-5 flex items-center justify-between"
           style={{ borderBottom: "1px solid var(--rule)" }}
         >
-          <div>
-            <p className="text-[11px] uppercase tracking-widest" style={{ color: "var(--cobalt)" }}>
-              Colophon
-            </p>
-            <h2 className="font-editorial text-3xl font-normal mt-0.5">
-              About Aethelia
-            </h2>
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/rose.png"
+              alt="Aethelia rose"
+              style={{ height: "28px", width: "auto", objectFit: "contain" }}
+            />
+            <h2 className="font-editorial text-3xl font-normal">About Aethelia</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close colophon"
+            aria-label="Close about dialog"
             className="w-8 h-8 flex items-center justify-center text-lg cursor-pointer transition-opacity hover:opacity-60"
             style={{ color: "var(--ink)" }}
           >
@@ -43,54 +44,43 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="px-7 py-6 overflow-y-auto space-y-6 text-sm leading-relaxed">
+        <div className="px-7 py-6 overflow-y-auto space-y-5 text-sm leading-relaxed">
           <p className="font-editorial italic text-xl leading-relaxed" style={{ color: "var(--ink)" }}>
-            Most AI coding errors happen before a single line of code is written—when an ambiguous
-            human description meets an eager model that guesses instead of asking.
+            Coding tools write broken layouts when your prompt is vague. Aethelia helps you say
+            exactly what you want before any code is written.
           </p>
 
           <div className="space-y-4 pt-2" style={{ borderTop: "1px solid var(--rule)" }}>
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider mb-1">
-                01 · Vision Observer
+                01 · Looks at your screenshot
               </h3>
               <p style={{ color: "var(--ink-muted)" }}>
-                When a screenshot is attached, a vision pass records exact element positions,
-                overlaps, and spacing defects into a concise visual audit so follow-up turns never
-                guess directions blindly.
+                Paste any screenshot from your screen. Aethelia reads where elements sit and what
+                looks off so you don&apos;t have to explain every pixel in words.
               </p>
             </div>
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider mb-1">
-                02 · The Uncertainty Gatekeeper
+                02 · Asks before guessing
               </h3>
               <p style={{ color: "var(--ink-muted)" }}>
-                If layout directions conflict or stack details are missing on Turn 1, Aethelia halts
-                and asks up to three targeted questions before locking into a final specification.
+                If two requirements clash or key details are missing, it stops and asks up to three
+                short questions first.
               </p>
             </div>
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider mb-1">
-                03 · Spec Quality Audit
+                03 · Gives a clean prompt
               </h3>
               <p style={{ color: "var(--ink-muted)" }}>
-                Every generated prompt is checked deterministically for vague styling adjectives,
-                non-standard breakpoints, explicit markup/types, and numbered requirements.
+                Every final prompt is checked for vague words, broken screen sizes, and missing
+                details so you can paste it straight into Cursor, Copilot, or Antigravity.
               </p>
             </div>
           </div>
-
-          <p
-            className="pt-4 text-xs"
-            style={{
-              borderTop: "1px solid var(--rule)",
-              color: "var(--ink-muted)",
-            }}
-          >
-            Built with Next.js App Router, TypeScript, and OpenRouter multi-model failover.
-          </p>
         </div>
       </div>
     </div>

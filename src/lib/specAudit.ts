@@ -36,37 +36,37 @@ export function auditGeneratedSpec(specText: string): SpecAuditResult {
   const checks = [
     {
       id: "no-vague",
-      label: "Zero Vague Adjectives",
+      label: "No vague words",
       passed: foundVague.length === 0,
       detail:
         foundVague.length === 0
-          ? "No ambiguous styling adjectives detected."
-          : `Detected vague terms: ${foundVague.join(", ")}`,
+          ? "No unclear styling words found."
+          : `Found vague words: ${foundVague.join(", ")}`,
     },
     {
       id: "std-breakpoints",
-      label: "Standard Breakpoints",
+      label: "Standard screen sizes",
       passed: !hasCustomPixelBreakpoint,
       detail: !hasCustomPixelBreakpoint
-        ? "Uses standard responsive prefixes without ad-hoc pixel breakpoints."
-        : "Contains raw pixel breakpoint threshold.",
+        ? "Uses standard Tailwind screen sizes (sm, md, lg)."
+        : "Contains custom pixel screen sizes.",
     },
     {
       id: "explicit-markup",
-      label: "Explicit Markup & Types",
+      label: "Clear tags & files",
       passed: hasExplicitFileOrMarkup && hasTailwindClasses,
       detail:
         hasExplicitFileOrMarkup && hasTailwindClasses
-          ? "Includes explicit component/tag specs and concrete utility classes."
-          : "Missing explicit file extension, HTML tag, or utility classes.",
+          ? "Names exact file type, HTML tags, and utility classes."
+          : "Missing file type, HTML tags, or utility classes.",
     },
     {
       id: "structured",
-      label: "Structured Requirements",
+      label: "Step-by-step list",
       passed: hasStructuredList,
       detail: hasStructuredList
-        ? "Formatted as scannable numbered/bulleted implementation steps."
-        : "Single-block prompt without numbered requirements.",
+        ? "Written as a clean numbered or bulleted list."
+        : "Written as one block without numbered steps.",
     },
   ];
 
