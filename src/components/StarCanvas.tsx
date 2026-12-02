@@ -11,21 +11,6 @@ interface Star {
   baseOpacity: number;
 }
 
-const COLORS = [
-  // 4/10 pink
-  "#ffb3d1", "#ff85b3", "#ff69b4", "#ffaac4",
-  // 3/10 purple
-  "#d9a8ff", "#bf7fff", "#c77dff",
-  // 3/10 white
-  "#ffffff", "#f0eeff", "#e8e4ff",
-];
-
-function pickColor(i: number): string {
-  if (i < 4) return COLORS[i];          // pink
-  if (i < 7) return COLORS[i];          // purple
-  return COLORS[i];                      // white
-}
-
 export default function StarCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number>(0);

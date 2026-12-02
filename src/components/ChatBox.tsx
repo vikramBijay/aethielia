@@ -1,11 +1,41 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  0: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
 // Add TypeScript support for Web Speech API
 declare global {
   interface Window {
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
   }
 }
 
@@ -23,14 +53,23 @@ interface FloatingRose {
   blur: number;
 }
 
-const REPLIES = [
-  "I remember everything, even the parts you've forgotten.",
-  "The ink doesn't lie. Only the paper pretends.",
-  "You've been here before — in a different version of yourself.",
-  "Some archives are not meant to be completed.",
-  "She holds the rose not as a gift, but as a reminder.",
-  "Tell me what you're looking for. I may already have it.",
-];
+const FLOATING_ROSES: FloatingRose[] = Array.from({ length: 14 }).map((_, i) => {
+  const seed = (n: number) => {
+    const x = Math.sin((i + 1) * n * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  return {
+    id: i,
+    x: Number((seed(1) * 90 + 5).toFixed(2)),
+    y: Number((seed(2) * 90 + 5).toFixed(2)),
+    size: Number((seed(3) * 50 + 25).toFixed(2)),
+    rotation: Number((seed(4) * 360).toFixed(2)),
+    duration: Number((seed(5) * 6 + 6).toFixed(2)),
+    delay: Number((seed(6) * -10).toFixed(2)),
+    opacity: Number((seed(7) * 0.5 + 0.3).toFixed(2)),
+    blur: seed(8) > 0.6 ? Number((seed(9) * 3 + 1).toFixed(2)) : 0,
+  };
+});
 
 export default function ChatBox({ onClose }: { onClose: () => void }) {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -38,29 +77,13 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
   ]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
-  const [roses, setRoses] = useState<FloatingRose[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [apiStats, setApiStats] = useState({ tokens: 0, remaining: "..." });
   
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null); // Upgraded to TextArea
-  const recognitionRef = useRef<any>(null);
-
-  useEffect(() => {
-    const generatedRoses: FloatingRose[] = Array.from({ length: 14 }).map((_, i) => ({
-      id: i,
-      x: Math.random() * 90 + 5,
-      y: Math.random() * 90 + 5,
-      size: Math.random() * 50 + 25,
-      rotation: Math.random() * 360,
-      duration: Math.random() * 6 + 6,
-      delay: Math.random() * -10,
-      opacity: Math.random() * 0.5 + 0.3,
-      blur: Math.random() > 0.6 ? Math.random() * 3 + 1 : 0,
-    }));
-    setRoses(generatedRoses);
-  }, []);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -161,7 +184,7 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
 
     recognition.onstart = () => setIsListening(true);
     
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let currentTranscript = "";
       for (let i = 0; i < event.results.length; i++) {
         currentTranscript += event.results[i][0].transcript;
@@ -169,7 +192,7 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
       setInput(currentTranscript);
     };
 
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
       console.error("Speech recognition error", event.error);
       setIsListening(false);
     };
@@ -191,7 +214,8 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
       style={{ background: "rgba(5, 5, 50, 0.6)", backdropFilter: "blur(8px)" }}
     >
       {/* Floating Background Roses */}
-      {roses.map((rose) => (
+      {FLOATING_ROSES.map((rose) => (
+        /* eslint-disable-next-line @next/next/no-img-element */
         <img
           key={rose.id}
           src="/rose.png"

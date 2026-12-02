@@ -1,24 +1,45 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Space_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
+const cormorant = localFont({
+  src: [
+    {
+      path: "./fonts/CormorantGaramond-Variable.woff2",
+      weight: "300 500",
+      style: "normal",
+    },
+    {
+      path: "./fonts/CormorantGaramond-Italic-Variable.woff2",
+      weight: "300 500",
+      style: "italic",
+    },
+  ],
   variable: "--font-cormorant",
+  display: "swap",
 });
 
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+const spaceMono = localFont({
+  src: [
+    {
+      path: "./fonts/SpaceMono-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/SpaceMono-Bold.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-space-mono",
+  display: "swap",
 });
 
 import StarCanvas from "@/components/StarCanvas";
 
 export const metadata: Metadata = {
-  title: "AETHELIA — v0.2",
+  title: "AETHELIA — v1.0",
   description: "a quiet archive of ink, memory, and the version of her that is only just beginning.",
 };
 

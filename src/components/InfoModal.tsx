@@ -86,17 +86,17 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
           </h3>
 
           <p style={{ marginBottom: "32px", fontSize: "20px", color: "#ffffff", fontWeight: 500 }}>
-            <strong>Aethiela is an evolving AI system designed to understand, analyze, and reason through structured knowledge.</strong>
+            <strong>Aethelia is an evolving AI system designed to understand, analyze, and reason through structured knowledge.</strong>
           </p>
 
           <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
-            What does Aethiela do?
+            What does Aethelia do?
           </h3>
           <p style={{ marginBottom: "12px" }}>
-            Aethiela takes knowledge, organizes it into structured information, and uses logic-based rules to analyze problems and provide meaningful responses.
+            Aethelia takes unstructured frontend requests, clarifies ambiguities, and produces strict, dev-ready technical specifications.
           </p>
           <p style={{ marginBottom: "32px" }}>
-            In its current stage, Aethiela focuses on <strong style={{ color: "#ffffff" }}>rule-based reasoning and reliable technical knowledge</strong>.
+            In its current stage, Aethelia focuses on <strong style={{ color: "#ffffff" }}>rule-based reasoning and reliable technical knowledge</strong>.
           </p>
 
           <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
@@ -107,14 +107,14 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
             Structured Knowledge • Rule-Based Reasoning • Technical Analysis
           </p>
           <p style={{ marginBottom: "32px" }}>
-            Aethiela V1.0 is being built around carefully collected and structured knowledge from technologies such as <strong style={{ color: "#ffffff" }}>HTML, CSS, JavaScript, React, Next.js, and TypeScript</strong>.
+            Aethelia V1.0 is built around carefully collected and structured knowledge from technologies such as <strong style={{ color: "#ffffff" }}>HTML, CSS, JavaScript, React, Next.js, and TypeScript</strong>.
           </p>
 
           <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
             The Vision
           </h3>
           <p style={{ marginBottom: "12px" }}>
-            Aethiela is not meant to be just another chatbot.
+            Aethelia is not meant to be just another chatbot.
           </p>
           <p style={{ marginBottom: "12px" }}>
             The goal is to evolve it into a system that can <strong style={{ color: "#ffffff" }}>understand knowledge, identify problems, reason through them, and continuously improve.</strong>
@@ -132,7 +132,7 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
             borderRadius: "0 8px 8px 0"
           }}>
             <p style={{ margin: 0, fontStyle: "italic", color: "#e8e4ff", fontSize: "20px", letterSpacing: "0.02em" }}>
-              "Built to understand. Designed to reason. Evolving toward intelligence."
+              &ldquo;Built to understand. Designed to reason. Evolving toward intelligence.&rdquo;
             </p>
           </blockquote>
         </div>

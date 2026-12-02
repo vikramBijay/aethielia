@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     let parsedData: AetheliaResponse;
     try {
       parsedData = JSON.parse(cleanedResponse);
-    } catch (parseError) {
+    } catch {
       console.error("[API Error] Failed to parse LLM output as JSON:", llmResult.content);
       
       // Fallback if the LLM completely ignored the JSON instruction
@@ -45,14 +45,15 @@ export async function POST(req: Request) {
       remainingRequests: llmResult.remainingRequests
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Unknown error";
     console.error("[API Error] Internal server error:", error);
     
     // Fallback if the OpenRouter API fails entirely
     return NextResponse.json(
       { 
         type: "question", 
-        content: `I'm completely offline right now. Try again later. (Error: ${error.message})` 
+        content: `I'm completely offline right now. Try again later. (Error: ${message})` 
       }, 
       { status: 500 }
     );

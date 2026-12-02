@@ -56,9 +56,10 @@ export async function callLLM(systemPrompt: string, history: ChatMessage[]) {
         remainingRequests
       };
 
-    } catch (error: any) {
-      console.error(`[LLM Router] Model ${model} failed:`, error.message);
-      lastError = error.message;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[LLM Router] Model ${model} failed:`, message);
+      lastError = message;
     }
   }
 
