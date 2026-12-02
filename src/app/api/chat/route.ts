@@ -1,14 +1,27 @@
 import { NextResponse } from "next/server";
-import { callLLM, LLMConfigurationError } from "@/lib/llmRouter";
+import {
+  analyzeScreenshot,
+  callLLM,
+  LLMConfigurationError,
+  LLMQuotaError,
+} from "@/lib/llmRouter";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { auditGeneratedSpec } from "@/lib/specAudit";
 import { AETHELIA_SYSTEM_PROMPT } from "@/lib/systemPrompt";
-import { AetheliaResponse, ChatMessage, StackPreset } from "@/lib/types";
+import {
+  AetheliaResponse,
+  ChatMessage,
+  StackPreset,
+  TelemetryTraceItem,
+} from "@/lib/types";
 
 export const maxDuration = 60;
 
 const MAX_MESSAGES_IN_PAYLOAD = 30;
 const MAX_HISTORY_TO_LLM = 10;
 const MAX_MESSAGE_LENGTH = 6_000;
+const MAX_IMAGE_DATA_URL_LENGTH = 650_000;
+const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
 
 const VALID_STACK_PRESETS: ReadonlySet<StackPreset> = new Set([
   "auto",
@@ -24,7 +37,10 @@ function isValidIncomingMessage(item: unknown): item is ChatMessage {
     typeof candidate.text === "string" &&
     candidate.text.trim().length > 0 &&
     candidate.text.length <= MAX_MESSAGE_LENGTH;
-  return validRole && validText;
+  const validVisualAudit =
+    candidate.visualAudit === undefined ||
+    (typeof candidate.visualAudit === "string" && candidate.visualAudit.length <= 3_000);
+  return validRole && validText && validVisualAudit;
 }
 
 function parseAetheliaResponse(rawContent: string): AetheliaResponse | null {
@@ -62,17 +78,123 @@ function parseAetheliaResponse(rawContent: string): AetheliaResponse | null {
   return null;
 }
 
-function buildSystemPrompt(stackPreset: StackPreset, hasPriorTurn: boolean): string {
+function buildSystemPrompt(
+  stackPreset: StackPreset,
+  hasPriorTurn: boolean,
+  hasVisualContext: boolean
+): string {
   let prompt = AETHELIA_SYSTEM_PROMPT;
   if (stackPreset === "nextjs-tailwind") {
     prompt += `\n\nACTIVE STACK CONTEXT (provided by user): Next.js (App Router, TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
   } else if (stackPreset === "react-tailwind") {
     prompt += `\n\nACTIVE STACK CONTEXT (provided by user): React (TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
   }
+  if (hasVisualContext) {
+    prompt += `\n\nVISUAL CONTEXT AVAILABLE: The user message includes [ATTACHED SCREENSHOT VISUAL AUDIT] from our Vision Inspector. Use those observed layout/position facts directly instead of guessing directions. Only ask clarifying questions if stack/behavior choices are still genuinely missing.`;
+  }
   if (hasPriorTurn) {
     prompt += `\n\nTURN-2 LOCK: You already asked a clarifying question earlier in this conversation. Unless the user's latest message is completely out of scope (non-frontend), you MUST NOT ask another question — output type: "final_prompt" now and state any remaining assumptions inline.`;
   }
   return prompt;
+}
+
+function extractByokKey(req: Request): string | undefined {
+  const raw = req.headers.get("x-openrouter-key")?.trim();
+  if (!raw) return undefined;
+  if (raw.length > 256 || /\s/.test(raw)) return undefined;
+  return raw;
+}
+
+async function runPipeline(params: {
+  trimmedHistory: ChatMessage[];
+  stackPreset: StackPreset;
+  imageDataUrl?: string;
+  apiKeyOverride?: string;
+  onTrace?: (item: TelemetryTraceItem) => void;
+  onVisualAudit?: (audit: string) => void;
+}): Promise<AetheliaResponse> {
+  const startedAt = Date.now();
+  const trace: TelemetryTraceItem[] = [];
+  const emitTrace = (item: TelemetryTraceItem) => {
+    const idx = trace.findIndex((t) => t.id === item.id);
+    if (idx >= 0) {
+      trace[idx] = item;
+    } else {
+      trace.push(item);
+    }
+    params.onTrace?.(item);
+  };
+
+  let totalUsage = 0;
+  let capturedVisualAudit: string | undefined;
+  const workingHistory = params.trimmedHistory.map((m) => ({ ...m }));
+
+  // Step A: Vision Observer pass (only when a new screenshot is attached)
+  if (params.imageDataUrl) {
+    const latestUserIndex = [...workingHistory]
+      .reverse()
+      .findIndex((m) => m.role === "user");
+    const targetIdx =
+      latestUserIndex === -1 ? -1 : workingHistory.length - 1 - latestUserIndex;
+    const userNote = targetIdx >= 0 ? workingHistory[targetIdx].text : "";
+
+    try {
+      const visionResult = await analyzeScreenshot(params.imageDataUrl, userNote, {
+        apiKeyOverride: params.apiKeyOverride,
+        onTrace: emitTrace,
+      });
+      totalUsage += visionResult.usage;
+      capturedVisualAudit = visionResult.auditText;
+      params.onVisualAudit?.(visionResult.auditText);
+      if (targetIdx >= 0) {
+        workingHistory[targetIdx].visualAudit = visionResult.auditText;
+      }
+    } catch (error: unknown) {
+      if (error instanceof LLMConfigurationError || error instanceof LLMQuotaError) {
+        throw error;
+      }
+      const msg = error instanceof Error ? error.message : "Vision unavailable";
+      emitTrace({
+        id: `vision-fallback-${Date.now()}`,
+        stage: "vision",
+        status: "warn",
+        message: `Screenshot inspection skipped (${msg}); continuing with text analysis.`,
+      });
+    }
+  }
+
+  // Step B: Spec Architect Reasoner pass
+  const hasPriorTurn = workingHistory.some((msg) => msg.role === "aethelia");
+  const hasVisualContext = workingHistory.some((msg) => Boolean(msg.visualAudit));
+  const systemPrompt = buildSystemPrompt(params.stackPreset, hasPriorTurn, hasVisualContext);
+
+  const llmResult = await callLLM(systemPrompt, workingHistory, {
+    apiKeyOverride: params.apiKeyOverride,
+    validateContent: (raw) => parseAetheliaResponse(raw) !== null,
+    onTrace: emitTrace,
+  });
+
+  totalUsage += llmResult.usage;
+
+  const parsedData = parseAetheliaResponse(llmResult.content) ?? {
+    type: "question" as const,
+    content:
+      "My translation circuits got malformed output from the upstream model. Can you rephrase or try again?",
+  };
+
+  const specAudit =
+    parsedData.type === "final_prompt" ? auditGeneratedSpec(parsedData.content) : undefined;
+
+  return {
+    ...parsedData,
+    usage: totalUsage,
+    remainingRequests: llmResult.remainingRequests,
+    modelUsed: llmResult.modelUsed,
+    elapsedMs: Date.now() - startedAt,
+    visualAudit: capturedVisualAudit,
+    trace,
+    specAudit,
+  };
 }
 
 export async function POST(req: Request) {
@@ -109,7 +231,9 @@ export async function POST(req: Request) {
 
   if (body.messages.length > MAX_MESSAGES_IN_PAYLOAD) {
     return NextResponse.json(
-      { error: `Too many messages in session (max ${MAX_MESSAGES_IN_PAYLOAD}). Please start a new spec.` },
+      {
+        error: `Too many messages in session (max ${MAX_MESSAGES_IN_PAYLOAD}). Please start a new spec.`,
+      },
       { status: 400 }
     );
   }
@@ -118,14 +242,30 @@ export async function POST(req: Request) {
   for (const item of body.messages) {
     if (!isValidIncomingMessage(item)) {
       return NextResponse.json(
-        { error: `Each message must have a valid role and non-empty text (<= ${MAX_MESSAGE_LENGTH} chars).` },
+        {
+          error: `Each message must have a valid role and non-empty text (<= ${MAX_MESSAGE_LENGTH} chars).`,
+        },
         { status: 400 }
       );
     }
     validMessages.push(item);
   }
 
-  // Strip the initial decorative archive greeting (id === 0) and cap context window to save tokens
+  let imageDataUrl: string | undefined;
+  if (body.imageDataUrl !== undefined) {
+    if (
+      typeof body.imageDataUrl !== "string" ||
+      body.imageDataUrl.length > MAX_IMAGE_DATA_URL_LENGTH ||
+      !IMAGE_DATA_URL_RE.test(body.imageDataUrl)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid or oversized screenshot image payload (max ~450KB PNG/JPG/WebP)." },
+        { status: 400 }
+      );
+    }
+    imageDataUrl = body.imageDataUrl;
+  }
+
   const trimmedHistory = validMessages
     .filter((msg) => !(msg.id === 0 && msg.role === "aethelia"))
     .slice(-MAX_HISTORY_TO_LLM);
@@ -139,41 +279,102 @@ export async function POST(req: Request) {
       ? (body.stackPreset as StackPreset)
       : "auto";
 
-  const hasPriorTurn = trimmedHistory.some((msg) => msg.role === "aethelia");
+  const apiKeyOverride = extractByokKey(req);
+  const wantStream = body.stream === true;
 
-  try {
-    const llmResult = await callLLM(buildSystemPrompt(stackPreset, hasPriorTurn), trimmedHistory, {
-      validateContent: (raw) => parseAetheliaResponse(raw) !== null,
-    });
-    const parsedData = parseAetheliaResponse(llmResult.content) ?? {
-      type: "question" as const,
-      content:
-        "My translation circuits got malformed output from the upstream model. Can you rephrase or try again?",
-    };
-
-    return NextResponse.json({
-      ...parsedData,
-      usage: llmResult.usage,
-      remainingRequests: llmResult.remainingRequests,
-      modelUsed: llmResult.modelUsed,
-    });
-  } catch (error: unknown) {
-    if (error instanceof LLMConfigurationError) {
-      console.error("[API Config Error]", error.message);
+  if (!wantStream) {
+    try {
+      const result = await runPipeline({
+        trimmedHistory,
+        stackPreset,
+        imageDataUrl,
+        apiKeyOverride,
+      });
+      return NextResponse.json(result);
+    } catch (error: unknown) {
+      if (error instanceof LLMConfigurationError) {
+        return NextResponse.json(
+          { error: error.message, needsByok: true },
+          { status: 503 }
+        );
+      }
+      if (error instanceof LLMQuotaError) {
+        return NextResponse.json(
+          {
+            error:
+              "Daily free demo limit reached (50 req/day on shared OpenRouter key). Add your own free OpenRouter API key in Key Settings to continue.",
+            needsByok: true,
+          },
+          { status: 429 }
+        );
+      }
+      const message = error instanceof Error ? error.message : "Unknown upstream error";
+      console.error("[API Error] Upstream LLM failure:", message);
       return NextResponse.json(
-        { error: "AI service is not configured on the server." },
-        { status: 503 }
+        {
+          error:
+            "All upstream AI models are temporarily busy or unavailable. Please try again in a moment.",
+        },
+        { status: 502 }
       );
     }
-
-    const message = error instanceof Error ? error.message : "Unknown upstream error";
-    console.error("[API Error] Upstream LLM failure:", message);
-
-    return NextResponse.json(
-      {
-        error: "All upstream AI models are temporarily busy or unavailable. Please try again in a moment.",
-      },
-      { status: 502 }
-    );
   }
+
+  // Real-time SSE stream for the Studio UI
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const sendEvent = (event: string, data: unknown) => {
+        controller.enqueue(
+          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        );
+      };
+
+      try {
+        const result = await runPipeline({
+          trimmedHistory,
+          stackPreset,
+          imageDataUrl,
+          apiKeyOverride,
+          onTrace: (item) => sendEvent("trace", item),
+          onVisualAudit: (audit) => sendEvent("visual_audit", { audit }),
+        });
+        sendEvent("result", result);
+      } catch (error: unknown) {
+        if (error instanceof LLMConfigurationError) {
+          sendEvent("error", {
+            code: "CONFIG_ERROR",
+            needsByok: true,
+            message: error.message,
+          });
+        } else if (error instanceof LLMQuotaError) {
+          sendEvent("error", {
+            code: "QUOTA_EXHAUSTED",
+            needsByok: true,
+            message:
+              "Shared free demo quota (50 req/day) is exhausted. Click 🔑 Key in the header to paste your own free OpenRouter API key and continue immediately.",
+          });
+        } else {
+          const message = error instanceof Error ? error.message : "Unknown upstream error";
+          console.error("[API Stream Error]", message);
+          sendEvent("error", {
+            code: "UPSTREAM_BUSY",
+            needsByok: false,
+            message:
+              "All upstream AI models are temporarily busy or unavailable. Please try again in a moment.",
+          });
+        }
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
 }
