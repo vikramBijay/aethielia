@@ -816,7 +816,23 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
         </aside>
 
         {/* Main Studio Canvas */}
-        <div className="flex flex-col flex-1 min-w-0 relative">
+        <div className="flex flex-col flex-1 min-w-0 relative overflow-hidden">
+          {/* Quiet Botanical Watermark (visible during active chats) */}
+          {!showStarters && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src="/rose.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute bottom-20 right-8 hidden lg:block"
+              style={{
+                height: "240px",
+                width: "auto",
+                objectFit: "contain",
+                opacity: 0.06,
+              }}
+            />
+          )}
           {/* Header */}
           <header
             className="flex items-center justify-between px-5 sm:px-8 py-3.5 flex-shrink-0 gap-3"
@@ -1015,7 +1031,103 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
           )}
 
           {/* Conversation Stream */}
-          <div className="flex-1 overflow-y-auto px-5 sm:px-10 py-8">
+          <div className="flex-1 overflow-y-auto px-5 sm:px-10 py-6 flex flex-col">
+            {showStarters ? (
+              <div className="my-auto max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-10 py-4">
+                {/* Left Column: Editorial Prompt & Examples */}
+                <div className="lg:col-span-7 space-y-6">
+                  <div>
+                    <p
+                      className="text-[11px] uppercase tracking-widest mb-2"
+                      style={{ color: "var(--cobalt)" }}
+                    >
+                      New Prompt
+                    </p>
+                    <h2
+                      className="font-editorial italic font-normal leading-snug"
+                      style={{
+                        fontSize: "clamp(28px, 3vw, 38px)",
+                        color: "var(--ink)",
+                      }}
+                    >
+                      Tell me what you want to build or fix.
+                    </h2>
+                    <p className="text-sm mt-2 max-w-lg" style={{ color: "var(--ink-muted)" }}>
+                      Paste a screenshot from your screen, explain a bug in plain words, or pick an
+                      example below.
+                    </p>
+                  </div>
+
+                  <div>
+                    <p
+                      className="text-[11px] uppercase tracking-wider mb-2"
+                      style={{ color: "var(--ink-muted)" }}
+                    >
+                      Try an example
+                    </p>
+                    <div style={{ borderTop: "1px solid var(--rule)" }}>
+                      {DEMO_SCENARIOS.map((demo) => (
+                        <button
+                          key={demo.id}
+                          type="button"
+                          onClick={() => sendMessage(demo.prompt, demo.preset)}
+                          className="w-full text-left py-3.5 px-1 flex items-baseline justify-between gap-4 group cursor-pointer transition-colors hover:bg-black/[0.02]"
+                          style={{ borderBottom: "1px solid var(--rule)" }}
+                        >
+                          <div className="flex items-baseline gap-4 min-w-0">
+                            <span
+                              className="text-xs tabular-nums flex-shrink-0"
+                              style={{ color: "var(--cobalt)" }}
+                            >
+                              {demo.index}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium" style={{ color: "var(--ink)" }}>
+                                {demo.title}
+                              </div>
+                              <div
+                                className="text-xs truncate mt-0.5"
+                                style={{ color: "var(--ink-muted)" }}
+                              >
+                                {demo.category} — {demo.prompt}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className="text-xs flex-shrink-0 transition-transform group-hover:translate-x-1"
+                            style={{ color: "var(--cobalt)" }}
+                          >
+                            →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Botanical Rose Study */}
+                <div className="lg:col-span-5 hidden lg:flex flex-col items-center justify-center select-none">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/rose.png"
+                    alt="Aethelia rose botanical illustration"
+                    className="transition-opacity duration-700"
+                    style={{
+                      maxHeight: "340px",
+                      width: "auto",
+                      objectFit: "contain",
+                      opacity: 0.92,
+                    }}
+                  />
+                  <span
+                    className="mt-3 text-[11px] tracking-wide"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    Paste a screenshot or describe your UI
+                  </span>
+                </div>
+              </div>
+            ) : (
             <div className="max-w-4xl mx-auto w-full space-y-6">
               {activeSession.messages.map((msg) => (
               <div
@@ -1243,55 +1355,6 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               </div>
             ))}
 
-            {/* Hairline Starter Prompts (No SaaS Cards) */}
-            {showStarters && (
-              <div className="pt-4 max-w-2xl">
-                <p
-                  className="text-[11px] uppercase tracking-wider mb-2"
-                  style={{ color: "var(--ink-muted)" }}
-                >
-                  Try an example
-                </p>
-                <div style={{ borderTop: "1px solid var(--rule)" }}>
-                  {DEMO_SCENARIOS.map((demo) => (
-                    <button
-                      key={demo.id}
-                      type="button"
-                      onClick={() => sendMessage(demo.prompt, demo.preset)}
-                      className="w-full text-left py-3.5 px-1 flex items-baseline justify-between gap-4 group cursor-pointer transition-colors hover:bg-black/[0.02]"
-                      style={{ borderBottom: "1px solid var(--rule)" }}
-                    >
-                      <div className="flex items-baseline gap-4 min-w-0">
-                        <span
-                          className="text-xs tabular-nums flex-shrink-0"
-                          style={{ color: "var(--cobalt)" }}
-                        >
-                          {demo.index}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium" style={{ color: "var(--ink)" }}>
-                            {demo.title}
-                          </div>
-                          <div
-                            className="text-xs truncate mt-0.5"
-                            style={{ color: "var(--ink-muted)" }}
-                          >
-                            {demo.category} — {demo.prompt}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className="text-xs flex-shrink-0 transition-transform group-hover:translate-x-1"
-                        style={{ color: "var(--cobalt)" }}
-                      >
-                        →
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Live Pipeline Status */}
             {isStreaming && (
               <div
@@ -1336,46 +1399,9 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            {/* Actionable Error Banner */}
-            {errorBanner && (
-              <div
-                role="alert"
-                className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-xs"
-                style={{
-                  backgroundColor: "rgba(181, 35, 48, 0.06)",
-                  border: "1px solid rgba(181, 35, 48, 0.35)",
-                  borderRadius: "2px",
-                  color: "var(--rose)",
-                }}
-              >
-                <span className="flex-1 min-w-[200px]">{errorBanner.message}</span>
-                <div className="flex items-center gap-3">
-                  {errorBanner.needsByok && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setByokDraft(byokKey);
-                        setShowKeyPanel(true);
-                      }}
-                      className="underline font-medium cursor-pointer"
-                      style={{ color: "var(--cobalt)" }}
-                    >
-                      Add OpenRouter key →
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setErrorBanner(null)}
-                    className="text-sm cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
-            )}
-
               <div ref={bottomRef} />
             </div>
+            )}
           </div>
 
           {/* Composer */}
@@ -1384,6 +1410,43 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
             style={{ borderTop: "1px solid var(--rule)" }}
           >
             <div className="max-w-4xl mx-auto w-full">
+              {errorBanner && (
+                <div
+                  role="alert"
+                  className="mb-3 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs"
+                  style={{
+                    backgroundColor: "rgba(181, 35, 48, 0.06)",
+                    border: "1px solid rgba(181, 35, 48, 0.35)",
+                    borderRadius: "2px",
+                    color: "var(--rose)",
+                  }}
+                >
+                  <span className="flex-1 min-w-[200px]">{errorBanner.message}</span>
+                  <div className="flex items-center gap-3">
+                    {errorBanner.needsByok && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setByokDraft(byokKey);
+                          setShowKeyPanel(true);
+                        }}
+                        className="underline font-medium cursor-pointer"
+                        style={{ color: "var(--cobalt)" }}
+                      >
+                        Add OpenRouter key →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setErrorBanner(null)}
+                      className="text-sm cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {pendingImage && (
               <div
                 className="mb-2.5 inline-flex items-center gap-3 px-3 py-1.5"
