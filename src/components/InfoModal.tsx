@@ -3,138 +3,94 @@
 export default function InfoModal({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
-      style={{ background: "rgba(5, 5, 50, 0.75)", backdropFilter: "blur(12px)" }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor: "rgba(18, 20, 29, 0.45)" }}
       onClick={onClose}
     >
       <div
-        onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside modal
-        className="relative flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Aethelia Architecture Notes"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden"
         style={{
-          width: "min(640px, 92vw)",
-          maxHeight: "85vh",
-          background: "linear-gradient(135deg, rgba(20,20,40,0.85), rgba(10,10,25,0.95))",
-          border: "1px solid rgba(255,255,255,0.15)",
-          borderTop: "1px solid rgba(255,255,255,0.3)",
-          borderRadius: "16px",
-          boxShadow: "0 40px 100px rgba(0,0,20,0.9), inset 0 1px 0 rgba(255,255,255,0.1)",
-          overflow: "hidden",
+          backgroundColor: "var(--paper)",
+          color: "var(--ink)",
+          border: "1px solid var(--ink)",
+          borderRadius: "3px",
         }}
       >
-        {/* Header */}
         <div
-          className="flex items-center justify-between px-6 py-5 flex-shrink-0"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+          className="px-7 py-5 flex items-center justify-between"
+          style={{ borderBottom: "1px solid var(--rule)" }}
         >
-          <div className="flex items-center gap-3">
-            <h2 style={{
-              fontFamily: "var(--font-cormorant), serif",
-              fontSize: "26px",
-              fontWeight: 600,
-              letterSpacing: "0.15em",
-              color: "#ffffff",
-              margin: 0,
-              textTransform: "uppercase",
-              textShadow: "0 0 15px rgba(255,255,255,0.4)",
-            }}>
-              Aethelia
+          <div>
+            <p className="text-[11px] uppercase tracking-widest" style={{ color: "var(--cobalt)" }}>
+              Colophon
+            </p>
+            <h2 className="font-editorial text-3xl font-normal mt-0.5">
+              About Aethelia
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: "rgba(255,255,255,0.08)",
-              border: "1px solid rgba(255,255,255,0.15)",
-              color: "#ffffff",
-              borderRadius: "50%",
-              width: "36px",
-              height: "36px",
-              cursor: "pointer",
-              fontSize: "16px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              transition: "all 0.2s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.2)";
-              e.currentTarget.style.transform = "rotate(90deg)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.08)";
-              e.currentTarget.style.transform = "rotate(0deg)";
-            }}
+            aria-label="Close colophon"
+            className="w-8 h-8 flex items-center justify-center text-lg cursor-pointer transition-opacity hover:opacity-60"
+            style={{ color: "var(--ink)" }}
           >
-            ✕
+            ×
           </button>
         </div>
 
-        {/* Content area */}
-        <div
-          className="flex-1 overflow-y-auto px-8 py-8"
-          style={{
-            scrollbarWidth: "thin",
-            scrollbarColor: "rgba(255,255,255,0.2) transparent",
-            color: "rgba(243,242,255,0.85)",
-            fontFamily: "var(--font-cormorant), serif",
-            fontSize: "18px",
-            lineHeight: "1.7",
-          }}
-        >
-          <h3 style={{ color: "#d9a8ff", fontSize: "22px", letterSpacing: "0.05em", marginBottom: "16px", fontStyle: "italic" }}>
-            Truth. Logic. Understanding.
-          </h3>
-
-          <p style={{ marginBottom: "32px", fontSize: "20px", color: "#ffffff", fontWeight: 500 }}>
-            <strong>Aethelia is an evolving AI system designed to understand, analyze, and reason through structured knowledge.</strong>
+        <div className="px-7 py-6 overflow-y-auto space-y-6 text-sm leading-relaxed">
+          <p className="font-editorial italic text-xl leading-relaxed" style={{ color: "var(--ink)" }}>
+            Most AI coding errors happen before a single line of code is written—when an ambiguous
+            human description meets an eager model that guesses instead of asking.
           </p>
 
-          <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
-            What does Aethelia do?
-          </h3>
-          <p style={{ marginBottom: "12px" }}>
-            Aethelia takes unstructured frontend requests, clarifies ambiguities, and produces strict, dev-ready technical specifications.
-          </p>
-          <p style={{ marginBottom: "32px" }}>
-            In its current stage, Aethelia focuses on <strong style={{ color: "#ffffff" }}>rule-based reasoning and reliable technical knowledge</strong>.
-          </p>
+          <div className="space-y-4 pt-2" style={{ borderTop: "1px solid var(--rule)" }}>
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider mb-1">
+                01 · Vision Observer
+              </h3>
+              <p style={{ color: "var(--ink-muted)" }}>
+                When a screenshot is attached, a vision pass records exact element positions,
+                overlaps, and spacing defects into a concise visual audit so follow-up turns never
+                guess directions blindly.
+              </p>
+            </div>
 
-          <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
-            Version 1.0
-          </h3>
-          <p style={{ marginBottom: "12px", color: "#d9a8ff", fontSize: "16px" }}>
-            <strong>Current Focus:</strong><br/>
-            Structured Knowledge • Rule-Based Reasoning • Technical Analysis
-          </p>
-          <p style={{ marginBottom: "32px" }}>
-            Aethelia Studio combines a <strong style={{ color: "#ffffff" }}>Vision Observer</strong> (for UI screenshots), an <strong style={{ color: "#ffffff" }}>Uncertainty Gatekeeper</strong> (eliminating guesswork on ambiguous prompts), live SSE routing telemetry, and deterministic spec auditing for <strong style={{ color: "#ffffff" }}>React, Next.js, TypeScript, and Tailwind CSS</strong>.
-          </p>
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider mb-1">
+                02 · The Uncertainty Gatekeeper
+              </h3>
+              <p style={{ color: "var(--ink-muted)" }}>
+                If layout directions conflict or stack details are missing on Turn 1, Aethelia halts
+                and asks up to three targeted questions before locking into a final specification.
+              </p>
+            </div>
 
-          <h3 style={{ color: "rgba(255,255,255,0.9)", fontSize: "16px", letterSpacing: "0.15em", textTransform: "uppercase", fontFamily: "var(--font-space-mono), monospace", marginBottom: "12px", borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
-            The Vision
-          </h3>
-          <p style={{ marginBottom: "12px" }}>
-            Aethelia is not meant to be just another chatbot.
-          </p>
-          <p style={{ marginBottom: "12px" }}>
-            The goal is to evolve it into a system that can <strong style={{ color: "#ffffff" }}>understand knowledge, identify problems, reason through them, and continuously improve.</strong>
-          </p>
-          <p style={{ marginBottom: "32px", fontSize: "20px", color: "#ffffff", fontWeight: 500 }}>
-            <strong>V1.0 is only the beginning.</strong>
-          </p>
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider mb-1">
+                03 · Spec Quality Audit
+              </h3>
+              <p style={{ color: "var(--ink-muted)" }}>
+                Every generated prompt is checked deterministically for vague styling adjectives,
+                non-standard breakpoints, explicit markup/types, and numbered requirements.
+              </p>
+            </div>
+          </div>
 
-          <blockquote style={{
-            borderLeft: "3px solid #d9a8ff",
-            paddingLeft: "20px",
-            margin: "0",
-            background: "rgba(217, 168, 255, 0.05)",
-            padding: "16px 20px",
-            borderRadius: "0 8px 8px 0"
-          }}>
-            <p style={{ margin: 0, fontStyle: "italic", color: "#e8e4ff", fontSize: "20px", letterSpacing: "0.02em" }}>
-              &ldquo;Built to understand. Designed to reason. Evolving toward intelligence.&rdquo;
-            </p>
-          </blockquote>
+          <p
+            className="pt-4 text-xs"
+            style={{
+              borderTop: "1px solid var(--rule)",
+              color: "var(--ink-muted)",
+            }}
+          >
+            Built with Next.js App Router, TypeScript, and OpenRouter multi-model failover.
+          </p>
         </div>
       </div>
     </div>
