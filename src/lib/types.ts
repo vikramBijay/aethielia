@@ -1,4 +1,12 @@
-export type StackPreset = "auto" | "react-tailwind" | "nextjs-tailwind";
+export type StackPreset =
+  | "auto"
+  | "react-tailwind"
+  | "nextjs-tailwind"
+  | "node-api"
+  | "python-api"
+  | "sql-db";
+
+export type SpecDomain = "frontend" | "backend" | "fullstack";
 
 export interface TelemetryTraceItem {
   id: string;
@@ -10,6 +18,7 @@ export interface TelemetryTraceItem {
 }
 
 export interface SpecAuditResult {
+  domain: SpecDomain;
   passedCount: number;
   totalCount: number;
   checks: Array<{
@@ -26,6 +35,7 @@ export interface ChatMessage {
   role: "user" | "aethelia";
   text: string;
   messageType?: "question" | "final_prompt";
+  domain?: SpecDomain;
   modelUsed?: string;
   usage?: number;
   elapsedMs?: number;
@@ -47,6 +57,7 @@ export interface SpecSession {
 export interface AetheliaResponse {
   type: "question" | "final_prompt";
   content: string;
+  domain?: SpecDomain;
   usage?: number;
   remainingRequests?: string;
   modelUsed?: string;

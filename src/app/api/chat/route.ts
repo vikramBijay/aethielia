@@ -11,6 +11,7 @@ import { AETHELIA_SYSTEM_PROMPT } from "@/lib/systemPrompt";
 import {
   AetheliaResponse,
   ChatMessage,
+  SpecDomain,
   StackPreset,
   TelemetryTraceItem,
 } from "@/lib/types";
@@ -27,6 +28,9 @@ const VALID_STACK_PRESETS: ReadonlySet<StackPreset> = new Set([
   "auto",
   "react-tailwind",
   "nextjs-tailwind",
+  "node-api",
+  "python-api",
+  "sql-db",
 ]);
 
 function isValidIncomingMessage(item: unknown): item is ChatMessage {
@@ -65,8 +69,15 @@ function parseAetheliaResponse(rawContent: string): AetheliaResponse | null {
         typeof parsed.content === "string" &&
         parsed.content.trim().length > 0
       ) {
+        const domain: SpecDomain | undefined =
+          parsed.domain === "frontend" ||
+          parsed.domain === "backend" ||
+          parsed.domain === "fullstack"
+            ? parsed.domain
+            : undefined;
         return {
           type: parsed.type,
+          domain,
           content: parsed.content.trim(),
         };
       }
@@ -88,12 +99,18 @@ function buildSystemPrompt(
     prompt += `\n\nACTIVE STACK CONTEXT (provided by user): Next.js (App Router, TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
   } else if (stackPreset === "react-tailwind") {
     prompt += `\n\nACTIVE STACK CONTEXT (provided by user): React (TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
+  } else if (stackPreset === "node-api") {
+    prompt += `\n\nACTIVE STACK CONTEXT (provided by user): Node.js + TypeScript backend API (Express / Next.js Route Handlers). Do not ask which backend language/runtime unless there is a conflict.`;
+  } else if (stackPreset === "python-api") {
+    prompt += `\n\nACTIVE STACK CONTEXT (provided by user): Python + FastAPI + Pydantic backend API. Do not ask which backend language/framework unless there is a conflict.`;
+  } else if (stackPreset === "sql-db") {
+    prompt += `\n\nACTIVE STACK CONTEXT (provided by user): PostgreSQL / SQL database schema, constraints, indexes, and queries. Focus on exact DDL, types, foreign keys, and transaction safety.`;
   }
   if (hasVisualContext) {
-    prompt += `\n\nVISUAL CONTEXT AVAILABLE: The user message includes [ATTACHED SCREENSHOT VISUAL AUDIT] from our Vision Inspector. Use those observed layout/position facts directly instead of guessing directions. Only ask clarifying questions if stack/behavior choices are still genuinely missing.`;
+    prompt += `\n\nVISUAL CONTEXT AVAILABLE: The user message includes [ATTACHED SCREENSHOT VISUAL AUDIT] from our Vision Inspector. Use those observed layout, diagram, or error facts directly instead of guessing. Only ask clarifying questions if stack/behavior choices are still genuinely missing.`;
   }
   if (hasPriorTurn) {
-    prompt += `\n\nTURN-2 LOCK: You already asked a clarifying question earlier in this conversation. Unless the user's latest message is completely out of scope (non-frontend), you MUST NOT ask another question — output type: "final_prompt" now and state any remaining assumptions inline.`;
+    prompt += `\n\nTURN-2 LOCK: You already asked a clarifying question earlier in this conversation. Unless the user's latest message is completely out of scope (non-software), you MUST NOT ask another question — output type: "final_prompt" now and state any remaining assumptions inline.`;
   }
   return prompt;
 }
@@ -183,7 +200,12 @@ async function runPipeline(params: {
   };
 
   const specAudit =
-    parsedData.type === "final_prompt" ? auditGeneratedSpec(parsedData.content) : undefined;
+    parsedData.type === "final_prompt"
+      ? auditGeneratedSpec(parsedData.content, {
+          stackPreset: params.stackPreset,
+          domain: parsedData.domain,
+        })
+      : undefined;
 
   return {
     ...parsedData,

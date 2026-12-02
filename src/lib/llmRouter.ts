@@ -79,10 +79,10 @@ function isDailyFreeLimitError(status: number, errText: string): boolean {
   return /free-models-per-day|free_daily_limit/i.test(errText);
 }
 
-const VISION_OBSERVER_PROMPT = `You are a strict Visual UI Inspector. Inspect the user's UI screenshot and output a concise, factual layout audit (under 140 words) covering:
-1. Main regions visible (header/nav, hero, cards, sidebar, table, footer) and their exact horizontal/vertical positions.
-2. Specific visual defects visible (misalignment, vertical offset high vs low, overlapping, clipping, uneven gaps, rotation/skew, contrast issues, text wrapping).
-3. Visible colors, typography scale, borders, and apparent stack/styling cues.
+const VISION_OBSERVER_PROMPT = `You are a strict Visual Software Inspector. Inspect the user's uploaded image (which may be a UI screenshot, architecture diagram, ERD, or API error screen) and output a concise, factual visual summary (under 140 words) covering:
+1. Main elements visible (UI regions, tables/boxes, arrows, endpoints, or error logs) and their exact layout/connections.
+2. Specific defects or structure visible (misalignment, overlap, clipping, skew, broken links, missing fields, or data relationships).
+3. Visible labels, colors, types, or tech stack clues.
 Do NOT invent fixes or code. Only report objective visual facts you directly see in the image.`;
 
 export async function analyzeScreenshot(
