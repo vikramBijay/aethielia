@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { AetheliaResponse, ChatMessage, StackPreset } from "@/lib/types";
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -31,15 +32,12 @@ interface SpeechRecognitionInstance {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
-// Add TypeScript support for Web Speech API
 declare global {
   interface Window {
     SpeechRecognition?: SpeechRecognitionConstructor;
     webkitSpeechRecognition?: SpeechRecognitionConstructor;
   }
 }
-
-import { ChatMessage } from "@/lib/types";
 
 interface FloatingRose {
   id: number;
@@ -52,6 +50,39 @@ interface FloatingRose {
   opacity: number;
   blur: number;
 }
+
+interface ApiStats {
+  tokens: number;
+  remaining: string;
+  lastModel: string;
+}
+
+interface StoredSession {
+  messages: ChatMessage[];
+  stats: ApiStats;
+  stackPreset: StackPreset;
+}
+
+const STORAGE_KEY = "aethelia_session_v1";
+const MAX_INPUT_CHARS = 6000;
+
+const INITIAL_GREETING: ChatMessage = {
+  id: 0,
+  role: "aethelia",
+  text: "You've entered the archive. Describe your UI component or layout issue.",
+};
+
+const DEFAULT_STATS: ApiStats = {
+  tokens: 0,
+  remaining: "...",
+  lastModel: "",
+};
+
+const STACK_OPTIONS: Array<{ value: StackPreset; label: string }> = [
+  { value: "auto", label: "Auto" },
+  { value: "nextjs-tailwind", label: "Next.js + TW" },
+  { value: "react-tailwind", label: "React + TW" },
+];
 
 const FLOATING_ROSES: FloatingRose[] = Array.from({ length: 14 }).map((_, i) => {
   const seed = (n: number) => {
@@ -71,19 +102,78 @@ const FLOATING_ROSES: FloatingRose[] = Array.from({ length: 14 }).map((_, i) => 
   };
 });
 
+function loadStoredSession(): StoredSession {
+  const fallback: StoredSession = {
+    messages: [INITIAL_GREETING],
+    stats: DEFAULT_STATS,
+    stackPreset: "auto",
+  };
+  if (typeof window === "undefined") return fallback;
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+
+    const validMessages =
+      Array.isArray(parsed.messages) && parsed.messages.length > 0
+        ? parsed.messages.filter(
+            (m): m is ChatMessage =>
+              Boolean(m) &&
+              typeof m.id === "number" &&
+              (m.role === "user" || m.role === "aethelia") &&
+              typeof m.text === "string"
+          )
+        : [INITIAL_GREETING];
+
+    const validPreset: StackPreset =
+      parsed.stackPreset === "nextjs-tailwind" ||
+      parsed.stackPreset === "react-tailwind" ||
+      parsed.stackPreset === "auto"
+        ? parsed.stackPreset
+        : "auto";
+
+    const validStats: ApiStats = {
+      tokens: typeof parsed.stats?.tokens === "number" ? parsed.stats.tokens : 0,
+      remaining:
+        typeof parsed.stats?.remaining === "string" ? parsed.stats.remaining : "...",
+      lastModel:
+        typeof parsed.stats?.lastModel === "string" ? parsed.stats.lastModel : "",
+    };
+
+    return {
+      messages: validMessages.length > 0 ? validMessages : [INITIAL_GREETING],
+      stats: validStats,
+      stackPreset: validPreset,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export default function ChatBox({ onClose }: { onClose: () => void }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: 0, role: "aethelia", text: "You've entered the archive. What do you seek?" },
-  ]);
+  const [initialSession] = useState<StoredSession>(() => loadStoredSession());
+  const [messages, setMessages] = useState<ChatMessage[]>(initialSession.messages);
+  const [apiStats, setApiStats] = useState<ApiStats>(initialSession.stats);
+  const [stackPreset, setStackPreset] = useState<StackPreset>(initialSession.stackPreset);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [apiStats, setApiStats] = useState({ tokens: 0, remaining: "..." });
-  
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null); // Upgraded to TextArea
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+
+  useEffect(() => {
+    try {
+      const payload: StoredSession = { messages, stats: apiStats, stackPreset };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or private mode errors
+    }
+  }, [messages, apiStats, stackPreset]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -93,71 +183,99 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
     inputRef.current?.focus();
   }, []);
 
-  // Auto-resize textarea when input changes (or is cleared)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      recognitionRef.current?.stop();
+    };
+  }, [onClose]);
+
   useEffect(() => {
     if (inputRef.current) {
       inputRef.current.style.height = "auto";
-      // Cap the max height to ~100px so it eventually scrolls if they type a novel
       inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 100) + "px";
     }
   }, [input]);
 
+  const resetChat = () => {
+    if (isTyping) return;
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+    }
+    setMessages([INITIAL_GREETING]);
+    setApiStats((prev) => ({ ...DEFAULT_STATS, remaining: prev.remaining }));
+    setErrorMsg(null);
+    setInput("");
+    inputRef.current?.focus();
+  };
+
   const send = async () => {
     const trimmed = input.trim();
     if (!trimmed || isTyping) return;
-    
-    // Stop listening if we send a message
+
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
     }
 
+    setErrorMsg(null);
     const newUserMessage: ChatMessage = { id: Date.now(), role: "user", text: trimmed };
-    // Create the updated message array to send to the backend
     const newMessages = [...messages, newUserMessage];
-    
+
     setMessages(newMessages);
     setInput("");
     setIsTyping(true);
-    
+
     try {
-      // Step 10: Call the real backend API route
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: newMessages })
+        body: JSON.stringify({ messages: newMessages, stackPreset }),
       });
 
+      const payload = (await response.json()) as Partial<AetheliaResponse> & { error?: string };
+
       if (!response.ok) {
-        throw new Error("API Route Failed");
+        throw new Error(payload.error || `Request failed (${response.status})`);
       }
 
-      // Step 10 & 12: Get the JSON response + Token metadata
-      const data = await response.json(); 
-      
-      // Update our token tracking bar
-      if (data.usage !== undefined) {
-        setApiStats(prev => ({
-          tokens: prev.tokens + data.usage,
-          remaining: data.remainingRequests !== "Unknown" ? data.remainingRequests : prev.remaining
-        }));
+      if (typeof payload.content !== "string") {
+        throw new Error("Invalid response format from server.");
       }
+
+      setApiStats((prev) => ({
+        tokens: prev.tokens + (typeof payload.usage === "number" ? payload.usage : 0),
+        remaining:
+          payload.remainingRequests && payload.remainingRequests !== "Unknown"
+            ? payload.remainingRequests
+            : prev.remaining,
+        lastModel: typeof payload.modelUsed === "string" ? payload.modelUsed : prev.lastModel,
+      }));
 
       setMessages((prev) => [
         ...prev,
-        { 
-          id: Date.now() + 1, 
-          role: "aethelia", 
-          text: data.content,
-          messageType: data.type // "question" or "final_prompt"
+        {
+          id: Date.now() + 1,
+          role: "aethelia",
+          text: payload.content as string,
+          messageType: payload.type,
+          modelUsed: payload.modelUsed,
         },
       ]);
-    } catch (error) {
-      console.error("Chat error:", error);
-      setMessages((prev) => [
-        ...prev,
-        { id: Date.now() + 1, role: "aethelia", text: "I lost my connection to the archive. (API Error)" }
-      ]);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "I lost my connection to the archive. Please try again.";
+      console.error("Chat error:", message);
+      setErrorMsg(message);
     } finally {
       setIsTyping(false);
     }
@@ -172,7 +290,7 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice typing is not supported in your browser. Try Chrome or Edge.");
+      setErrorMsg("Voice typing is not supported in this browser. Try Chrome or Edge.");
       return;
     }
 
@@ -180,10 +298,10 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
     recognitionRef.current = recognition;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = 'en-US';
+    recognition.lang = "en-US";
 
     recognition.onstart = () => setIsListening(true);
-    
+
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let currentTranscript = "";
       for (let i = 0; i < event.results.length; i++) {
@@ -202,11 +320,17 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
     recognition.start();
   };
 
-  const handleCopy = (id: number, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopy = async (id: number, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setErrorMsg("Clipboard copy blocked by browser permissions.");
+    }
   };
+
+  const canSend = input.trim().length > 0 && !isTyping;
 
   return (
     <div
@@ -238,10 +362,13 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
 
       {/* Main Glass ChatBox */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Aethelia Prompt Architect"
         className="relative flex flex-col z-10"
         style={{
-          width: "min(600px, 92vw)",
-          height: "min(600px, 86vh)",
+          width: "min(640px, 94vw)",
+          height: "min(640px, 88vh)",
           background: "linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03))",
           border: "1px solid rgba(255,255,255,0.2)",
           borderTop: "1px solid rgba(255,255,255,0.4)",
@@ -254,56 +381,90 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
       >
         {/* Header */}
         <div
-          className="flex items-center justify-between px-6 py-4 flex-shrink-0"
-          style={{ 
+          className="flex items-center justify-between px-5 py-3.5 flex-shrink-0 gap-2"
+          style={{
             borderBottom: "1px solid rgba(255,255,255,0.15)",
-            background: "rgba(255,255,255,0.03)"
+            background: "rgba(255,255,255,0.03)",
           }}
         >
-          <div className="flex items-center gap-3">
-            <span style={{
-              fontFamily: "var(--font-cormorant), serif",
-              fontSize: "24px",
-              fontWeight: 600,
-              letterSpacing: "0.1em",
-              color: "#ffffff",
-              textShadow: "0 0 15px rgba(255,255,255,0.5)",
-            }}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              style={{
+                fontFamily: "var(--font-cormorant), serif",
+                fontSize: "22px",
+                fontWeight: 600,
+                letterSpacing: "0.1em",
+                color: "#ffffff",
+                textShadow: "0 0 15px rgba(255,255,255,0.5)",
+              }}
+            >
               AETHELIA
             </span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/rose.png"
               alt="Rose"
-              style={{ width: "24px", height: "24px", objectFit: "contain", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.5))" }}
+              style={{
+                width: "22px",
+                height: "22px",
+                objectFit: "contain",
+                filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.5))",
+              }}
             />
           </div>
-          
-          {/* STEP 12: Token Tracker Bar */}
-          <div style={{
-            display: "flex",
-            gap: "16px",
-            background: "rgba(0,0,0,0.4)",
-            padding: "4px 12px",
-            borderRadius: "6px",
-            border: "1px solid rgba(255,255,255,0.1)",
-            fontSize: "11px",
-            fontFamily: "var(--font-space-mono), monospace",
-            color: "rgba(255,255,255,0.5)",
-            marginLeft: "auto",
-            marginRight: "16px",
-            boxShadow: "inset 0 1px 3px rgba(0,0,0,0.5)"
-          }}>
+
+          {/* Token Tracker Bar */}
+          <div
+            style={{
+              display: "flex",
+              gap: "12px",
+              background: "rgba(0,0,0,0.4)",
+              padding: "4px 10px",
+              borderRadius: "6px",
+              border: "1px solid rgba(255,255,255,0.1)",
+              fontSize: "11px",
+              fontFamily: "var(--font-space-mono), monospace",
+              color: "rgba(255,255,255,0.65)",
+              marginLeft: "auto",
+              boxShadow: "inset 0 1px 3px rgba(0,0,0,0.5)",
+            }}
+          >
             <span title="Total tokens used this session">
-              <span style={{color: "#ffee00"}}>⚡</span> {apiStats.tokens}
+              <span style={{ color: "#ffee00" }}>⚡</span> {apiStats.tokens}
             </span>
-            <span title="Free requests remaining for this IP">
-              <span style={{color: "#a3f7bf"}}>🚦</span> {apiStats.remaining}
+            <span title="Upstream free requests remaining">
+              <span style={{ color: "#a3f7bf" }}>🚦</span> {apiStats.remaining}
             </span>
           </div>
 
           <button
+            type="button"
+            onClick={resetChat}
+            disabled={isTyping}
+            aria-label="Start a new spec"
+            title="Start New Spec (Clear context & save tokens)"
+            style={{
+              background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.2)",
+              color: "rgba(255,255,255,0.85)",
+              borderRadius: "8px",
+              padding: "0 10px",
+              height: "32px",
+              cursor: isTyping ? "not-allowed" : "pointer",
+              fontSize: "10px",
+              letterSpacing: "0.08em",
+              fontFamily: "var(--font-space-mono), monospace",
+              opacity: isTyping ? 0.4 : 1,
+              transition: "all 0.2s",
+            }}
+          >
+            NEW
+          </button>
+
+          <button
+            type="button"
             onClick={onClose}
+            aria-label="Close chat"
             style={{
               background: "rgba(255,255,255,0.1)",
               border: "1px solid rgba(255,255,255,0.2)",
@@ -317,19 +478,65 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
               alignItems: "center",
               justifyContent: "center",
               transition: "all 0.2s",
-              boxShadow: "0 4px 12px rgba(0,0,0,0.2)"
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.2)";
-              e.currentTarget.style.transform = "scale(1.05)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.1)";
-              e.currentTarget.style.transform = "scale(1)";
+              boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
             }}
           >
             ✕
           </button>
+        </div>
+
+        {/* Stack Preset Bar */}
+        <div
+          className="flex items-center justify-between px-5 py-2 flex-shrink-0 gap-2 flex-wrap"
+          style={{
+            borderBottom: "1px solid rgba(255,255,255,0.08)",
+            background: "rgba(0,0,0,0.18)",
+            fontFamily: "var(--font-space-mono), monospace",
+            fontSize: "10px",
+          }}
+        >
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span style={{ color: "rgba(255,255,255,0.45)", letterSpacing: "0.08em" }}>
+              STACK:
+            </span>
+            {STACK_OPTIONS.map((option) => {
+              const active = stackPreset === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setStackPreset(option.value)}
+                  style={{
+                    padding: "3px 8px",
+                    borderRadius: "5px",
+                    cursor: "pointer",
+                    border: active
+                      ? "1px solid rgba(163, 247, 191, 0.6)"
+                      : "1px solid rgba(255,255,255,0.12)",
+                    background: active ? "rgba(163, 247, 191, 0.14)" : "transparent",
+                    color: active ? "#a3f7bf" : "rgba(255,255,255,0.6)",
+                    transition: "all 0.15s",
+                  }}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          {apiStats.lastModel && (
+            <span
+              title={`Last model used: ${apiStats.lastModel}`}
+              style={{
+                color: "rgba(255,255,255,0.4)",
+                maxWidth: "200px",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {apiStats.lastModel}
+            </span>
+          )}
         </div>
 
         {/* Messages */}
@@ -353,65 +560,78 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
                 style={{
                   maxWidth: msg.messageType === "final_prompt" ? "95%" : "85%",
                   padding: msg.messageType === "final_prompt" ? "16px 20px" : "12px 18px",
-                  borderRadius: msg.role === "user" ? "20px 20px 4px 20px" : "20px 20px 20px 4px",
-                  background: msg.role === "user" 
-                    ? "linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05))" 
-                    : msg.messageType === "final_prompt"
-                      ? "rgba(10, 10, 25, 0.85)"
-                      : "linear-gradient(135deg, rgba(160,120,255,0.25), rgba(120,80,255,0.1))",
-                  border: msg.role === "user" 
-                    ? "1px solid rgba(255,255,255,0.3)" 
-                    : msg.messageType === "final_prompt"
-                      ? "1px solid rgba(100, 255, 150, 0.4)"
-                      : "1px solid rgba(180,140,255,0.4)",
-                  borderTop: msg.messageType === "final_prompt" 
-                    ? "1px solid rgba(100, 255, 150, 0.6)" 
-                    : "1px solid rgba(255,255,255,0.4)",
+                  borderRadius:
+                    msg.role === "user" ? "20px 20px 4px 20px" : "20px 20px 20px 4px",
+                  background:
+                    msg.role === "user"
+                      ? "linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05))"
+                      : msg.messageType === "final_prompt"
+                        ? "rgba(10, 10, 25, 0.85)"
+                        : "linear-gradient(135deg, rgba(160,120,255,0.25), rgba(120,80,255,0.1))",
+                  border:
+                    msg.role === "user"
+                      ? "1px solid rgba(255,255,255,0.3)"
+                      : msg.messageType === "final_prompt"
+                        ? "1px solid rgba(100, 255, 150, 0.4)"
+                        : "1px solid rgba(180,140,255,0.4)",
+                  borderTop:
+                    msg.messageType === "final_prompt"
+                      ? "1px solid rgba(100, 255, 150, 0.6)"
+                      : "1px solid rgba(255,255,255,0.4)",
                   color: msg.messageType === "final_prompt" ? "#a3f7bf" : "#ffffff",
                   fontSize: msg.messageType === "final_prompt" ? "13px" : "15px",
                   lineHeight: "1.6",
                   wordBreak: "break-word",
                   overflowWrap: "anywhere",
-                  fontFamily: msg.role === "aethelia" 
-                    ? msg.messageType === "final_prompt" 
-                      ? "var(--font-space-mono), monospace" 
-                      : "var(--font-cormorant), serif"
-                    : "inherit",
-                  fontStyle: msg.role === "aethelia" && msg.messageType !== "final_prompt" ? "italic" : "normal",
-                  boxShadow: msg.role === "aethelia" 
-                    ? msg.messageType === "final_prompt"
-                      ? "0 4px 20px rgba(100,255,150,0.15)"
-                      : "0 4px 20px rgba(160,120,255,0.2)" 
-                    : "0 4px 20px rgba(0,0,0,0.15)",
+                  fontFamily:
+                    msg.role === "aethelia"
+                      ? msg.messageType === "final_prompt"
+                        ? "var(--font-space-mono), monospace"
+                        : "var(--font-cormorant), serif"
+                      : "inherit",
+                  fontStyle:
+                    msg.role === "aethelia" && msg.messageType !== "final_prompt"
+                      ? "italic"
+                      : "normal",
+                  boxShadow:
+                    msg.role === "aethelia"
+                      ? msg.messageType === "final_prompt"
+                        ? "0 4px 20px rgba(100,255,150,0.15)"
+                        : "0 4px 20px rgba(160,120,255,0.2)"
+                      : "0 4px 20px rgba(0,0,0,0.15)",
                   backdropFilter: "blur(10px)",
                   position: "relative",
-                  whiteSpace: "pre-wrap", 
+                  whiteSpace: "pre-wrap",
                 }}
               >
                 {msg.messageType === "final_prompt" && (
-                  <div style={{ 
-                    marginBottom: "12px", 
-                    color: "#ffffff", 
-                    fontSize: "10px", 
-                    letterSpacing: "0.1em",
-                    textTransform: "uppercase",
-                    fontFamily: "sans-serif",
-                    opacity: 0.7 
-                  }}>
+                  <div
+                    style={{
+                      marginBottom: "12px",
+                      color: "#ffffff",
+                      fontSize: "10px",
+                      letterSpacing: "0.1em",
+                      textTransform: "uppercase",
+                      fontFamily: "var(--font-space-mono), monospace",
+                      opacity: 0.75,
+                    }}
+                  >
                     Generated Tech Spec
                   </div>
                 )}
                 {msg.text}
               </div>
-              
+
               {/* Copy Button */}
               <button
+                type="button"
+                aria-label="Copy message"
                 onClick={() => handleCopy(msg.id, msg.text)}
                 style={{
                   marginTop: "6px",
                   background: "transparent",
                   border: "none",
-                  color: copiedId === msg.id ? "#a3f7bf" : "rgba(255,255,255,0.4)",
+                  color: copiedId === msg.id ? "#a3f7bf" : "rgba(255,255,255,0.45)",
                   fontSize: "12px",
                   cursor: "pointer",
                   display: "flex",
@@ -421,18 +641,23 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
                   fontFamily: "var(--font-space-mono), monospace",
                   transition: "color 0.2s",
                 }}
-                onMouseEnter={(e) => {
-                  if (copiedId !== msg.id) e.currentTarget.style.color = "rgba(255,255,255,0.8)";
-                }}
-                onMouseLeave={(e) => {
-                  if (copiedId !== msg.id) e.currentTarget.style.color = "rgba(255,255,255,0.4)";
-                }}
               >
                 {copiedId === msg.id ? (
-                  <><span>✓</span> Copied</>
+                  <>
+                    <span>✓</span> Copied
+                  </>
                 ) : (
                   <>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
                       <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                     </svg>
@@ -445,32 +670,81 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
 
           {isTyping && (
             <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: "16px" }}>
-              <div style={{
-                padding: "12px 18px",
-                borderRadius: "20px 20px 20px 4px",
-                background: "linear-gradient(135deg, rgba(160,120,255,0.25), rgba(120,80,255,0.1))",
-                border: "1px solid rgba(180,140,255,0.4)",
-                borderTop: "1px solid rgba(255,255,255,0.3)",
-                display: "flex",
-                gap: "5px",
-                alignItems: "center",
-                boxShadow: "0 4px 20px rgba(160,120,255,0.2)",
-                backdropFilter: "blur(10px)",
-              }}>
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    style={{
-                      width: "7px",
-                      height: "7px",
-                      borderRadius: "50%",
-                      background: "rgba(230,200,255,0.9)",
-                      display: "inline-block",
-                      animation: `bounce 1.2s ease-in-out ${i * 0.2}s infinite`,
-                    }}
-                  />
-                ))}
+              <div
+                style={{
+                  padding: "10px 16px",
+                  borderRadius: "20px 20px 20px 4px",
+                  background:
+                    "linear-gradient(135deg, rgba(160,120,255,0.25), rgba(120,80,255,0.1))",
+                  border: "1px solid rgba(180,140,255,0.4)",
+                  borderTop: "1px solid rgba(255,255,255,0.3)",
+                  display: "flex",
+                  gap: "8px",
+                  alignItems: "center",
+                  boxShadow: "0 4px 20px rgba(160,120,255,0.2)",
+                  backdropFilter: "blur(10px)",
+                }}
+              >
+                <div style={{ display: "flex", gap: "5px", alignItems: "center" }}>
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      style={{
+                        width: "6px",
+                        height: "6px",
+                        borderRadius: "50%",
+                        background: "rgba(230,200,255,0.9)",
+                        display: "inline-block",
+                        animation: `bounce 1.2s ease-in-out ${i * 0.2}s infinite`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <span
+                  style={{
+                    fontFamily: "var(--font-space-mono), monospace",
+                    fontSize: "10px",
+                    color: "rgba(255,255,255,0.7)",
+                  }}
+                >
+                  routing models...
+                </span>
               </div>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: "12px",
+                padding: "10px 14px",
+                borderRadius: "10px",
+                background: "rgba(255, 77, 77, 0.14)",
+                border: "1px solid rgba(255, 110, 110, 0.45)",
+                color: "#ffd6d6",
+                fontSize: "12px",
+                fontFamily: "var(--font-space-mono), monospace",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+              }}
+            >
+              <span>{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#ffd6d6",
+                  cursor: "pointer",
+                  fontSize: "12px",
+                }}
+              >
+                ✕
+              </button>
             </div>
           )}
           <div ref={bottomRef} />
@@ -478,30 +752,32 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
 
         {/* Input Bar */}
         <div
-          className="px-5 py-4 flex-shrink-0"
-          style={{ 
+          className="px-5 py-3.5 flex-shrink-0"
+          style={{
             borderTop: "1px solid rgba(255,255,255,0.15)",
-            background: "rgba(0,0,0,0.1)"
+            background: "rgba(0,0,0,0.1)",
           }}
         >
-          <div style={{
-            display: "flex",
-            gap: "8px",
-            background: "rgba(255,255,255,0.08)",
-            border: "1px solid rgba(255,255,255,0.2)",
-            borderTop: "1px solid rgba(255,255,255,0.3)",
-            borderRadius: "12px",
-            padding: "8px 12px",
-            alignItems: "flex-end", // Align items to bottom so buttons stay at the bottom when textarea grows
-            boxShadow: "inset 0 2px 5px rgba(0,0,0,0.1)",
-          }}>
+          <div
+            style={{
+              display: "flex",
+              gap: "8px",
+              background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.2)",
+              borderTop: "1px solid rgba(255,255,255,0.3)",
+              borderRadius: "12px",
+              padding: "8px 12px",
+              alignItems: "flex-end",
+              boxShadow: "inset 0 2px 5px rgba(0,0,0,0.1)",
+            }}
+          >
             <textarea
               ref={inputRef}
               value={input}
               rows={1}
+              maxLength={MAX_INPUT_CHARS}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
-                // If they press Enter without Shift, send it
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   send();
@@ -521,14 +797,16 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
                 resize: "none",
                 overflowY: "auto",
                 scrollbarWidth: "none",
-                padding: "2px 0", // Fix visual alignment with buttons
+                padding: "2px 0",
                 lineHeight: "1.4",
               }}
             />
 
             {/* Microphone Button */}
             <button
+              type="button"
               onClick={toggleListen}
+              aria-label={isListening ? "Stop voice typing" : "Start voice typing"}
               style={{
                 background: "transparent",
                 border: "none",
@@ -541,11 +819,20 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
                 transition: "all 0.2s",
                 transform: isListening ? "scale(1.1)" : "scale(1)",
                 animation: isListening ? "pulse 1.5s infinite" : "none",
-                marginBottom: "2px", // align with single line textarea text
+                marginBottom: "2px",
               }}
               title="Voice Typing"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                 <line x1="12" y1="19" x2="12" y2="23"></line>
@@ -554,33 +841,27 @@ export default function ChatBox({ onClose }: { onClose: () => void }) {
             </button>
 
             <button
+              type="button"
               onClick={send}
+              disabled={!canSend}
               style={{
-                background: "rgba(255,255,255,0.15)",
+                background: canSend ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.06)",
                 border: "1px solid rgba(255,255,255,0.3)",
                 borderRadius: "8px",
-                color: "#ffffff",
+                color: canSend ? "#ffffff" : "rgba(255,255,255,0.4)",
                 padding: "8px 16px",
                 fontSize: "12px",
                 letterSpacing: "0.15em",
                 fontWeight: 600,
-                cursor: "pointer",
+                cursor: canSend ? "pointer" : "not-allowed",
                 fontFamily: "var(--font-space-mono), monospace",
                 whiteSpace: "nowrap",
                 flexShrink: 0,
                 transition: "all 0.2s",
                 boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "rgba(255,255,255,0.25)";
-                e.currentTarget.style.transform = "translateY(-1px)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(255,255,255,0.15)";
-                e.currentTarget.style.transform = "translateY(0)";
-              }}
             >
-              SEND
+              {isTyping ? "..." : "SEND"}
             </button>
           </div>
         </div>
