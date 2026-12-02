@@ -1,17 +1,18 @@
 import { ChatMessage } from "./types";
 
-// Free models on OpenRouter ordered from balanced auto-routing to solid backups.
+// Free models on OpenRouter ordered from balanced auto-routing to verified backups.
 const FREE_MODELS = [
   "openrouter/free",
   "nvidia/nemotron-3.5-lightning:free",
-  "cohere/north-mini-code:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "google/gemma-4-31b-it:free",
-  "qwen/qwen3.8-27b:free",
-  "nex-agi/nex-n2.5-mini:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "baidu/ernie-5.5-flash-preview:free",
+  "recursive/flint-v1.0:free",
 ] as const;
 
-const PER_MODEL_TIMEOUT_MS = 12_000;
-const TOTAL_ROUTER_BUDGET_MS = 45_000;
+const PER_MODEL_TIMEOUT_MS = 20_000;
+const TOTAL_ROUTER_BUDGET_MS = 55_000;
 
 export class LLMConfigurationError extends Error {
   constructor(message: string) {
