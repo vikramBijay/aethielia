@@ -1,62 +1,170 @@
 import { NextResponse } from "next/server";
-import { callLLM } from "@/lib/llmRouter";
+import { callLLM, LLMConfigurationError } from "@/lib/llmRouter";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { AETHELIA_SYSTEM_PROMPT } from "@/lib/systemPrompt";
-import { ChatMessage, AetheliaResponse } from "@/lib/types";
+import { AetheliaResponse, ChatMessage, StackPreset } from "@/lib/types";
+
+const MAX_MESSAGES_IN_PAYLOAD = 30;
+const MAX_HISTORY_TO_LLM = 10;
+const MAX_MESSAGE_LENGTH = 6_000;
+
+const VALID_STACK_PRESETS: ReadonlySet<StackPreset> = new Set([
+  "auto",
+  "react-tailwind",
+  "nextjs-tailwind",
+]);
+
+function isValidIncomingMessage(item: unknown): item is ChatMessage {
+  if (!item || typeof item !== "object") return false;
+  const candidate = item as Record<string, unknown>;
+  const validRole = candidate.role === "user" || candidate.role === "aethelia";
+  const validText =
+    typeof candidate.text === "string" &&
+    candidate.text.trim().length > 0 &&
+    candidate.text.length <= MAX_MESSAGE_LENGTH;
+  return validRole && validText;
+}
+
+function parseAetheliaResponse(rawContent: string): AetheliaResponse | null {
+  let cleaned = rawContent.trim();
+  const fencedMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fencedMatch) {
+    cleaned = fencedMatch[1].trim();
+  }
+
+  const candidates: string[] = [cleaned];
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    candidates.push(cleaned.slice(firstBrace, lastBrace + 1));
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as Record<string, unknown>;
+      if (
+        (parsed.type === "question" || parsed.type === "final_prompt") &&
+        typeof parsed.content === "string" &&
+        parsed.content.trim().length > 0
+      ) {
+        return {
+          type: parsed.type,
+          content: parsed.content.trim(),
+        };
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+
+  return null;
+}
+
+function buildSystemPrompt(stackPreset: StackPreset): string {
+  if (stackPreset === "nextjs-tailwind") {
+    return `${AETHELIA_SYSTEM_PROMPT}\n\nACTIVE STACK CONTEXT (provided by user): Next.js (App Router, TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
+  }
+  if (stackPreset === "react-tailwind") {
+    return `${AETHELIA_SYSTEM_PROMPT}\n\nACTIVE STACK CONTEXT (provided by user): React (TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
+  }
+  return AETHELIA_SYSTEM_PROMPT;
+}
 
 export async function POST(req: Request) {
+  const clientIp = getClientIp(req);
+  const rateLimit = checkRateLimit(clientIp);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Rate limit exceeded. Try again in ${rateLimit.retryAfterSeconds}s.`,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(rateLimit.retryAfterSeconds),
+        },
+      }
+    );
+  }
+
+  let body: Record<string, unknown>;
   try {
-    const body = await req.json();
-    
-    // Ensure we actually got an array of messages from the frontend
-    if (!body.messages || !Array.isArray(body.messages)) {
-      return NextResponse.json({ error: "Missing or invalid messages array" }, { status: 400 });
+    const rawBody = await req.json();
+    if (!rawBody || typeof rawBody !== "object") {
+      return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
     }
+    body = rawBody as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON request body." }, { status: 400 });
+  }
 
-    const history: ChatMessage[] = body.messages;
+  if (!Array.isArray(body.messages) || body.messages.length === 0) {
+    return NextResponse.json({ error: "Missing or empty messages array." }, { status: 400 });
+  }
 
-    // 1. Call the LLM Router with our highly-optimized System Prompt
-    const llmResult = await callLLM(AETHELIA_SYSTEM_PROMPT, history);
+  if (body.messages.length > MAX_MESSAGES_IN_PAYLOAD) {
+    return NextResponse.json(
+      { error: `Too many messages in session (max ${MAX_MESSAGES_IN_PAYLOAD}). Please start a new spec.` },
+      { status: 400 }
+    );
+  }
 
-    // 2. Clean the output (Extract JSON block using a robust regex)
-    let cleanedResponse = llmResult.content.trim();
-    const jsonMatch = cleanedResponse.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-    if (jsonMatch) {
-      cleanedResponse = jsonMatch[1].trim();
+  const validMessages: ChatMessage[] = [];
+  for (const item of body.messages) {
+    if (!isValidIncomingMessage(item)) {
+      return NextResponse.json(
+        { error: `Each message must have a valid role and non-empty text (<= ${MAX_MESSAGE_LENGTH} chars).` },
+        { status: 400 }
+      );
     }
+    validMessages.push(item);
+  }
 
-    // 3. Safely parse the JSON
-    let parsedData: AetheliaResponse;
-    try {
-      parsedData = JSON.parse(cleanedResponse);
-    } catch {
-      console.error("[API Error] Failed to parse LLM output as JSON:", llmResult.content);
-      
-      // Fallback if the LLM completely ignored the JSON instruction
-      parsedData = {
-        type: "question",
-        content: "Ugh, my translation circuits glitched. The LLM returned bad JSON. Can you rephrase?"
-      };
-    }
+  // Strip the initial decorative archive greeting (id === 0) and cap context window to save tokens
+  const trimmedHistory = validMessages
+    .filter((msg) => !(msg.id === 0 && msg.role === "aethelia"))
+    .slice(-MAX_HISTORY_TO_LLM);
 
-    // 4. Send the structured data back to the Chat UI
+  if (!trimmedHistory.some((msg) => msg.role === "user")) {
+    return NextResponse.json({ error: "At least one user message is required." }, { status: 400 });
+  }
+
+  const stackPreset: StackPreset =
+    typeof body.stackPreset === "string" && VALID_STACK_PRESETS.has(body.stackPreset as StackPreset)
+      ? (body.stackPreset as StackPreset)
+      : "auto";
+
+  try {
+    const llmResult = await callLLM(buildSystemPrompt(stackPreset), trimmedHistory);
+    const parsedData = parseAetheliaResponse(llmResult.content) ?? {
+      type: "question" as const,
+      content:
+        "My translation circuits got malformed output from the upstream model. Can you rephrase or try again?",
+    };
+
     return NextResponse.json({
       ...parsedData,
       usage: llmResult.usage,
-      remainingRequests: llmResult.remainingRequests
+      remainingRequests: llmResult.remainingRequests,
+      modelUsed: llmResult.modelUsed,
     });
-
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    console.error("[API Error] Internal server error:", error);
-    
-    // Fallback if the OpenRouter API fails entirely
+    if (error instanceof LLMConfigurationError) {
+      console.error("[API Config Error]", error.message);
+      return NextResponse.json(
+        { error: "AI service is not configured on the server." },
+        { status: 503 }
+      );
+    }
+
+    const message = error instanceof Error ? error.message : "Unknown upstream error";
+    console.error("[API Error] Upstream LLM failure:", message);
+
     return NextResponse.json(
-      { 
-        type: "question", 
-        content: `I'm completely offline right now. Try again later. (Error: ${message})` 
-      }, 
-      { status: 500 }
+      {
+        error: "All upstream AI models are temporarily busy or unavailable. Please try again in a moment.",
+      },
+      { status: 502 }
     );
   }
 }
-
