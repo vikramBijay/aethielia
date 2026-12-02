@@ -9,7 +9,7 @@ const STEPS = [
   {
     index: "01",
     title: "Sees your screen",
-    detail: "Paste a screenshot so it spots spacing and layout issues instead of guessing.",
+    detail: "Paste a UI or diagram screenshot so it spots layout, overlap, or flow details fast.",
   },
   {
     index: "02",
@@ -19,7 +19,7 @@ const STEPS = [
   {
     index: "03",
     title: "Gives a clean prompt",
-    detail: "Hands you a step-by-step prompt with exact Tailwind classes and no vague words.",
+    detail: "Hands you a clear step-by-step spec for UI, backend APIs, or database schemas.",
   },
 ];
 
@@ -67,7 +67,7 @@ export default function Home() {
             Aethelia
           </span>
           <span className="text-xs hidden sm:inline" style={{ color: "var(--ink-muted)" }}>
-            · UI Prompt Helper
+            · Dev Prompt Helper
           </span>
         </div>
 
@@ -103,7 +103,7 @@ export default function Home() {
             className="seq-title text-xs font-medium tracking-widest uppercase mb-3 theme-shift"
             style={{ color: "var(--accent)" }}
           >
-            Clear UI Prompts
+            Clear Build Prompts
           </p>
 
           <h1
@@ -123,8 +123,8 @@ export default function Home() {
               color: "var(--ink-muted)",
             }}
           >
-            Drawn in blue ink. Built to turn rough UI ideas and screenshots into clear prompts you
-            can paste straight into any coding tool.
+            Drawn in blue ink. Built to turn rough UI, API, and database ideas into clear prompts
+            you can paste straight into any coding tool.
           </p>
 
           <div className="seq-copy mt-7 flex flex-wrap items-center gap-6">

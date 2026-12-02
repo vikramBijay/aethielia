@@ -46,8 +46,8 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
 
         <div className="px-7 py-6 overflow-y-auto space-y-5 text-sm leading-relaxed">
           <p className="font-editorial italic text-xl leading-relaxed" style={{ color: "var(--ink)" }}>
-            Coding tools write broken layouts when your prompt is vague. Aethelia helps you say
-            exactly what you want before any code is written.
+            Coding tools write broken UIs and buggy APIs when your prompt is vague. Aethelia helps
+            you lock down every detail before any code is written.
           </p>
 
           <div className="space-y-4 pt-2" style={{ borderTop: "1px solid var(--rule)" }}>
@@ -56,8 +56,9 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
                 01 · Looks at your screenshot
               </h3>
               <p style={{ color: "var(--ink-muted)" }}>
-                Paste any screenshot from your screen. Aethelia reads where elements sit and what
-                looks off so you don&apos;t have to explain every pixel in words.
+                Paste any UI screenshot, error log, or system diagram. Aethelia reads where
+                elements sit and how pieces connect so you don&apos;t have to explain every detail
+                in words.
               </p>
             </div>
 
@@ -66,8 +67,8 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
                 02 · Asks before guessing
               </h3>
               <p style={{ color: "var(--ink-muted)" }}>
-                If two requirements clash or key details are missing, it stops and asks up to three
-                short questions first.
+                If two requirements clash or key details are missing (layout, auth, status codes,
+                or schema), it stops and asks up to three short questions first.
               </p>
             </div>
 
@@ -76,8 +77,9 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
                 03 · Gives a clean prompt
               </h3>
               <p style={{ color: "var(--ink-muted)" }}>
-                Every final prompt is checked for vague words, broken screen sizes, and missing
-                details so you can paste it straight into Cursor, Copilot, or Antigravity.
+                Every final prompt is checked for vague words, broken screen sizes, missing API
+                contracts, and error rules so you can paste it straight into Cursor, Copilot, or
+                Antigravity.
               </p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 # Aethelia Studio
 
-Aethelia Studio is a Next.js (App Router) AI Frontend Spec Architect that converts UI screenshots and messy client-speak into unambiguous, dev-ready technical specifications for coding AI tools.
+Aethelia Studio is a Next.js (App Router) AI Software Spec Architect that converts UI screenshots, backend API ideas, database schemas, and messy client-speak into unambiguous, dev-ready technical specifications for coding AI tools.
 
 ## Architecture & Features
 

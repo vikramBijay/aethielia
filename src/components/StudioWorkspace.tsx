@@ -68,13 +68,16 @@ const MAX_INPUT_CHARS = 6000;
 const INITIAL_GREETING: ChatMessage = {
   id: 0,
   role: "aethelia",
-  text: "Tell me what you want to build or fix, paste a screenshot, or pick an example below.",
+  text: "Tell me what you want to build or fix (UI, API, or database), paste a screenshot, or pick an example below.",
 };
 
 const STACK_OPTIONS: Array<{ value: StackPreset; label: string }> = [
   { value: "auto", label: "Auto" },
   { value: "nextjs-tailwind", label: "Next.js" },
   { value: "react-tailwind", label: "React" },
+  { value: "node-api", label: "Node API" },
+  { value: "python-api", label: "FastAPI" },
+  { value: "sql-db", label: "SQL" },
 ];
 
 const DEMO_SCENARIOS: Array<{
@@ -104,8 +107,17 @@ const DEMO_SCENARIOS: Array<{
   },
   {
     index: "03",
+    id: "backend-webhook",
+    category: "Backend & DB",
+    title: "Payment webhook & idempotent API",
+    preset: "node-api",
+    prompt:
+      "Build a Node.js TypeScript POST /api/webhooks/payment endpoint that verifies signatures, stops duplicate webhook processing, updates order status + user credits in Postgres safely, and returns proper status codes.",
+  },
+  {
+    index: "04",
     id: "datatable",
-    category: "Detailed prompt",
+    category: "Complex UI",
     title: "Dashboard table with search & sorting",
     preset: "nextjs-tailwind",
     prompt:
@@ -1053,8 +1065,8 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                       Tell me what you want to build or fix.
                     </h2>
                     <p className="text-sm mt-2 max-w-lg" style={{ color: "var(--ink-muted)" }}>
-                      Paste a screenshot from your screen, explain a bug in plain words, or pick an
-                      example below.
+                      Paste a UI or diagram screenshot, explain a frontend or backend task in plain
+                      words, or pick an example below.
                     </p>
                   </div>
 
@@ -1123,7 +1135,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                     className="mt-3 text-[11px] tracking-wide"
                     style={{ color: "var(--ink-muted)" }}
                   >
-                    Paste a screenshot or describe your UI
+                    Paste a screenshot or describe a UI / API task
                   </span>
                 </div>
               </div>
@@ -1242,6 +1254,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                     >
                       <span className="text-xs font-semibold uppercase tracking-wider">
                         Ready Prompt
+                        {msg.specAudit?.domain ? ` · ${msg.specAudit.domain}` : ""}
                       </span>
                       {msg.specAudit && (
                         <span
@@ -1540,7 +1553,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                 placeholder={
                   isListening
                     ? "Listening..."
-                    : "Describe what you want to build, or paste a screenshot (Ctrl+V)..."
+                    : "Describe a UI component, backend API, DB schema, or paste a screenshot (Ctrl+V)..."
                 }
                 style={{
                   flex: 1,

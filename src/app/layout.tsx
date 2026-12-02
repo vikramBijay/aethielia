@@ -39,21 +39,21 @@ const siteBase =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteBase),
-  title: "AETHELIA — Frontend Spec Architect",
+  title: "AETHELIA — Software Spec Architect",
   description:
-    "Drawn in cobalt ink. Built to turn UI screenshots and unstructured frontend requests into exact, zero-guess technical specifications.",
+    "Drawn in cobalt ink. Built to turn UI screenshots, backend API ideas, and database schemas into exact, zero-guess technical specifications.",
   openGraph: {
-    title: "AETHELIA — Frontend Spec Architect",
+    title: "AETHELIA — Software Spec Architect",
     description:
-      "Drawn in cobalt ink. Built to turn UI screenshots and unstructured frontend requests into exact technical specifications.",
+      "Drawn in cobalt ink. Built to turn UI screenshots, API flows, and database ideas into exact technical specifications.",
     type: "website",
     images: [{ url: "/girl-color.png", alt: "Aethelia Portrait" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "AETHELIA — Frontend Spec Architect",
+    title: "AETHELIA — Software Spec Architect",
     description:
-      "Turn UI screenshots and casual frontend requests into exact technical specifications.",
+      "Turn UI screenshots, backend APIs, and database ideas into exact technical specifications.",
     images: ["/girl-color.png"],
   },
 };
