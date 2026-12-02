@@ -4,6 +4,8 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { AETHELIA_SYSTEM_PROMPT } from "@/lib/systemPrompt";
 import { AetheliaResponse, ChatMessage, StackPreset } from "@/lib/types";
 
+export const maxDuration = 60;
+
 const MAX_MESSAGES_IN_PAYLOAD = 30;
 const MAX_HISTORY_TO_LLM = 10;
 const MAX_MESSAGE_LENGTH = 6_000;
@@ -26,7 +28,7 @@ function isValidIncomingMessage(item: unknown): item is ChatMessage {
 }
 
 function parseAetheliaResponse(rawContent: string): AetheliaResponse | null {
-  let cleaned = rawContent.trim();
+  let cleaned = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const fencedMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fencedMatch) {
     cleaned = fencedMatch[1].trim();
@@ -60,14 +62,17 @@ function parseAetheliaResponse(rawContent: string): AetheliaResponse | null {
   return null;
 }
 
-function buildSystemPrompt(stackPreset: StackPreset): string {
+function buildSystemPrompt(stackPreset: StackPreset, hasPriorTurn: boolean): string {
+  let prompt = AETHELIA_SYSTEM_PROMPT;
   if (stackPreset === "nextjs-tailwind") {
-    return `${AETHELIA_SYSTEM_PROMPT}\n\nACTIVE STACK CONTEXT (provided by user): Next.js (App Router, TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
+    prompt += `\n\nACTIVE STACK CONTEXT (provided by user): Next.js (App Router, TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
+  } else if (stackPreset === "react-tailwind") {
+    prompt += `\n\nACTIVE STACK CONTEXT (provided by user): React (TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
   }
-  if (stackPreset === "react-tailwind") {
-    return `${AETHELIA_SYSTEM_PROMPT}\n\nACTIVE STACK CONTEXT (provided by user): React (TypeScript .tsx) + Tailwind CSS. Do not ask about framework or styling system unless there is a conflict.`;
+  if (hasPriorTurn) {
+    prompt += `\n\nTURN-2 LOCK: You already asked a clarifying question earlier in this conversation. Unless the user's latest message is completely out of scope (non-frontend), you MUST NOT ask another question — output type: "final_prompt" now and state any remaining assumptions inline.`;
   }
-  return AETHELIA_SYSTEM_PROMPT;
+  return prompt;
 }
 
 export async function POST(req: Request) {
@@ -134,8 +139,12 @@ export async function POST(req: Request) {
       ? (body.stackPreset as StackPreset)
       : "auto";
 
+  const hasPriorTurn = trimmedHistory.some((msg) => msg.role === "aethelia");
+
   try {
-    const llmResult = await callLLM(buildSystemPrompt(stackPreset), trimmedHistory);
+    const llmResult = await callLLM(buildSystemPrompt(stackPreset, hasPriorTurn), trimmedHistory, {
+      validateContent: (raw) => parseAetheliaResponse(raw) !== null,
+    });
     const parsedData = parseAetheliaResponse(llmResult.content) ?? {
       type: "question" as const,
       content:

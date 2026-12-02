@@ -1,18 +1,18 @@
 import { ChatMessage } from "./types";
 
-// Free models on OpenRouter ordered from balanced auto-routing to verified backups.
+// Verified live OpenRouter free models ordered by measured latency & reliability.
 const FREE_MODELS = [
-  "openrouter/free",
-  "nvidia/nemotron-3.5-lightning:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "baidu/ernie-5.5-flash-preview:free",
+  "nvidia/nemotron-3.5-super-vl:free",
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
-  "baidu/ernie-5.5-flash-preview:free",
-  "recursive/flint-v1.0:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "openrouter/free",
 ] as const;
 
-const PER_MODEL_TIMEOUT_MS = 20_000;
-const TOTAL_ROUTER_BUDGET_MS = 55_000;
+const PER_MODEL_TIMEOUT_MS = 35_000;
+const TOTAL_ROUTER_BUDGET_MS = 58_000;
 
 export class LLMConfigurationError extends Error {
   constructor(message: string) {
@@ -28,6 +28,10 @@ export interface LLMCallResult {
   modelUsed: string;
 }
 
+export interface CallLLMOptions {
+  validateContent?: (rawContent: string) => boolean;
+}
+
 function getSiteReferer(): string {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (siteUrl) return siteUrl;
@@ -36,7 +40,11 @@ function getSiteReferer(): string {
   return "http://localhost:3000";
 }
 
-export async function callLLM(systemPrompt: string, history: ChatMessage[]): Promise<LLMCallResult> {
+export async function callLLM(
+  systemPrompt: string,
+  history: ChatMessage[],
+  options: CallLLMOptions = {}
+): Promise<LLMCallResult> {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     throw new LLMConfigurationError("OPENROUTER_API_KEY is not configured on the server.");
@@ -81,6 +89,7 @@ export async function callLLM(systemPrompt: string, history: ChatMessage[]): Pro
           model,
           messages: formattedMessages,
           temperature: 0.2,
+          max_tokens: 1800,
         }),
       });
 
@@ -103,6 +112,10 @@ export async function callLLM(systemPrompt: string, history: ChatMessage[]): Pro
       const rawContent = data?.choices?.[0]?.message?.content;
       if (typeof rawContent !== "string" || rawContent.trim().length === 0) {
         throw new Error(`Model ${model} returned an empty response.`);
+      }
+
+      if (options.validateContent && !options.validateContent(rawContent)) {
+        throw new Error(`Model ${model} returned invalid JSON format.`);
       }
 
       const remainingRequests =
