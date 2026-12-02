@@ -38,9 +38,31 @@ const spaceMono = localFont({
 
 import StarCanvas from "@/components/StarCanvas";
 
+const siteBase =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.VERCEL_URL?.trim()
+    ? `https://${process.env.VERCEL_URL.trim()}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "AETHELIA — v1.0",
-  description: "a quiet archive of ink, memory, and the version of her that is only just beginning.",
+  metadataBase: new URL(siteBase),
+  title: "AETHELIA STUDIO — AI Frontend Spec Architect",
+  description:
+    "Turns messy UI screenshots and casual frontend requests into zero-guess, dev-ready technical specifications with live model routing and deterministic spec auditing.",
+  openGraph: {
+    title: "AETHELIA STUDIO — AI Frontend Spec Architect",
+    description:
+      "Screenshot Vision Observer, Uncertainty Gatekeeper, live SSE multi-model failover, and deterministic spec auditing for React, Next.js, and Tailwind.",
+    type: "website",
+    images: [{ url: "/girl-color.png", alt: "Aethelia Studio" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AETHELIA STUDIO — AI Frontend Spec Architect",
+    description:
+      "Turn UI screenshots and messy client-speak into dev-ready frontend specs.",
+    images: ["/girl-color.png"],
+  },
 };
 
 export default function RootLayout({
