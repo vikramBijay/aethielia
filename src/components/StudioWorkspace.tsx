@@ -204,6 +204,89 @@ function formatMarkdownExport(msg: ChatMessage): string {
   return lines.join("\n");
 }
 
+function renderInlineTokens(line: string, keyPrefix: string) {
+  const parts = line.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={`${keyPrefix}-${idx}`}
+          style={{
+            backgroundColor: "var(--paper-alt)",
+            color: "var(--cobalt)",
+            padding: "1px 5px",
+            borderRadius: "2px",
+            fontSize: "0.9em",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={`${keyPrefix}-${idx}`} style={{ fontWeight: 600, color: "var(--ink)" }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={`${keyPrefix}-${idx}`}>{part}</span>;
+  });
+}
+
+function FormattedSpecBody({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+
+  return (
+    <div className="px-5 py-4 text-[13.5px] leading-relaxed space-y-2.5">
+      {lines.map((line, i) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={`sp-${i}`} className="h-1" />;
+        }
+
+        const numberedMatch = trimmed.match(/^(\d+\.)\s+(.*)$/);
+        if (numberedMatch) {
+          return (
+            <div key={`num-${i}`} className="flex items-baseline gap-3">
+              <span
+                className="text-xs font-medium tabular-nums flex-shrink-0 w-5"
+                style={{ color: "var(--cobalt)" }}
+              >
+                {numberedMatch[1]}
+              </span>
+              <div className="flex-1 min-w-0 break-words">
+                {renderInlineTokens(numberedMatch[2], `n-${i}`)}
+              </div>
+            </div>
+          );
+        }
+
+        const bulletMatch = trimmed.match(/^[-*]\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <div key={`bul-${i}`} className="flex items-baseline gap-3 pl-1">
+              <span className="text-xs flex-shrink-0" style={{ color: "var(--cobalt)" }}>
+                —
+              </span>
+              <div className="flex-1 min-w-0 break-words">
+                {renderInlineTokens(bulletMatch[1], `b-${i}`)}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <p key={`p-${i}`} className="break-words" style={{ color: "var(--ink)" }}>
+            {renderInlineTokens(trimmed, `p-${i}`)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
   const [bootState] = useState(() => loadInitialSessions());
   const [sessions, setSessions] = useState<SpecSession[]>(bootState.sessions);
@@ -283,12 +366,8 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (showKeyPanel) {
-          setShowKeyPanel(false);
-        } else {
-          onClose();
-        }
+      if (e.key === "Escape" && showKeyPanel) {
+        setShowKeyPanel(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -296,7 +375,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
       window.removeEventListener("keydown", handleKeyDown);
       recognitionRef.current?.stop();
     };
-  }, [onClose, showKeyPanel]);
+  }, [showKeyPanel]);
 
   useEffect(() => {
     if (inputRef.current) {
@@ -625,33 +704,26 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 overflow-hidden"
-      style={{ backgroundColor: "rgba(18, 20, 29, 0.55)" }}
+      className="seq-plate h-screen w-full flex overflow-hidden"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={async (e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) await attachScreenshot(file);
+      }}
+      style={{
+        backgroundColor: "var(--paper)",
+        color: "var(--ink)",
+        outline: isDragging ? "2px solid var(--cobalt)" : "none",
+        outlineOffset: "-2px",
+      }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Aethelia Specification Studio"
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={async (e) => {
-          e.preventDefault();
-          setIsDragging(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) await attachScreenshot(file);
-        }}
-        className="relative flex w-full h-full sm:h-[min(820px,92vh)] overflow-hidden"
-        style={{
-          maxWidth: "1180px",
-          backgroundColor: "var(--paper)",
-          color: "var(--ink)",
-          border: isDragging ? "1px solid var(--cobalt)" : "1px solid var(--ink)",
-          borderRadius: "3px",
-        }}
-      >
+      <div className="flex w-full h-full overflow-hidden">
         {/* Left Index Rail */}
         <aside
           className={`${showSidebarMobile ? "flex fixed inset-y-0 left-0 z-30 w-64 shadow-xl" : "hidden md:flex w-64"} flex-col flex-shrink-0`}
@@ -816,11 +888,11 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close studio"
-                className="w-7 h-7 flex items-center justify-center text-lg cursor-pointer transition-opacity hover:opacity-60"
-                style={{ color: "var(--ink)" }}
+                aria-label="Back to cover page"
+                className="text-xs underline underline-offset-4 cursor-pointer transition-opacity hover:opacity-70"
+                style={{ color: "var(--ink-muted)" }}
               >
-                ×
+                ← Back
               </button>
             </div>
           </header>
@@ -943,8 +1015,9 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
           )}
 
           {/* Conversation Stream */}
-          <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-6 space-y-6">
-            {activeSession.messages.map((msg) => (
+          <div className="flex-1 overflow-y-auto px-5 sm:px-10 py-8">
+            <div className="max-w-4xl mx-auto w-full space-y-6">
+              {activeSession.messages.map((msg) => (
               <div
                 key={msg.id}
                 className="flex flex-col"
@@ -1096,9 +1169,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
                       </div>
                     )}
 
-                    <div className="px-5 py-4 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">
-                      {msg.text}
-                    </div>
+                    <FormattedSpecBody text={msg.text} />
 
                     <div
                       className="px-5 py-2.5 flex items-center gap-5 text-xs"
@@ -1303,15 +1374,17 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            <div ref={bottomRef} />
+              <div ref={bottomRef} />
+            </div>
           </div>
 
           {/* Composer */}
           <div
-            className="px-5 sm:px-8 py-4 flex-shrink-0"
+            className="px-5 sm:px-10 py-4 flex-shrink-0"
             style={{ borderTop: "1px solid var(--rule)" }}
           >
-            {pendingImage && (
+            <div className="max-w-4xl mx-auto w-full">
+              {pendingImage && (
               <div
                 className="mb-2.5 inline-flex items-center gap-3 px-3 py-1.5"
                 style={{
@@ -1461,6 +1534,7 @@ export default function StudioWorkspace({ onClose }: { onClose: () => void }) {
               >
                 {isStreaming ? "Wait" : "Send"}
               </button>
+              </div>
             </div>
           </div>
         </div>

@@ -28,6 +28,10 @@ export default function Home() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [isColored, setIsColored] = useState(false);
 
+  if (studioOpen) {
+    return <StudioWorkspace onClose={() => setStudioOpen(false)} />;
+  }
+
   return (
     <div
       data-theme={isColored ? "rose" : "ink"}
@@ -184,7 +188,6 @@ export default function Home() {
         </section>
       </main>
 
-      {studioOpen && <StudioWorkspace onClose={() => setStudioOpen(false)} />}
       {infoOpen && <InfoModal onClose={() => setInfoOpen(false)} />}
     </div>
   );
